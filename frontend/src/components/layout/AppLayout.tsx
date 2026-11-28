@@ -12,7 +12,6 @@ import {
 } from '@mui/material';
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined';
-import CakeOutlinedIcon from '@mui/icons-material/CakeOutlined';
 import AdminPanelSettingsOutlinedIcon from '@mui/icons-material/AdminPanelSettingsOutlined';
 import AccountCircleOutlinedIcon from '@mui/icons-material/AccountCircleOutlined';
 import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined';
@@ -21,6 +20,7 @@ import SellOutlinedIcon from '@mui/icons-material/SellOutlined';
 import AssessmentOutlinedIcon from '@mui/icons-material/AssessmentOutlined';
 import { useAuth } from '../../context/AuthContext';
 import { Header } from './Header';
+import { RodapePublico } from './RodapePublico';
 
 const drawerWidth = 250;
 const navigationItems = [
@@ -33,21 +33,14 @@ function NavigationContent({ onNavigate, items }: { onNavigate?: () => void; ite
     <Box sx={{ px: 2, py: 2 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.3, px: 1.3, py: 1.5, mb: 2.5 }}>
         <Box
-          sx={{
-            width: 42,
-            height: 42,
-            display: 'grid',
-            placeItems: 'center',
-            color: 'primary.dark',
-            bgcolor: '#fbe5ed',
-            borderRadius: 3,
-          }}
-        >
-          <CakeOutlinedIcon />
-        </Box>
+          component="img"
+          src="/images/logo/mi-cakes-icon.png"
+          alt="Mi Cakes"
+          sx={{ width: 42, height: 42, objectFit: 'contain' }}
+        />
         <Box>
           <Typography fontWeight={800} letterSpacing="-0.03em">
-            ConfeitarIA
+            Mi Cakes
           </Typography>
           <Typography variant="caption" color="text.secondary">
             Gestão de confeitaria
@@ -223,6 +216,7 @@ export function AppLayout({ children, mostrarBarraLateral }: AppLayoutProps) {
         >
           {children ?? <Outlet />}
         </Box>
+        {!exibirBarraLateral && <RodapePublico />}
       </Box>
     </Box>
   );
