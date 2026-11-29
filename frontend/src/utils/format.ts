@@ -23,3 +23,14 @@ export function todayAsInputValue(): string {
   const day = String(today.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
 }
+
+export function formatCurrentDate(): string {
+  const today = new Date();
+  const formatted = new Intl.DateTimeFormat('pt-BR', {
+    weekday: 'long',
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+  }).format(today);
+  return `${formatted.charAt(0).toUpperCase()}${formatted.slice(1)}.`;
+}

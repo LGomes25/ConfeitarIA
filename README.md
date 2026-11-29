@@ -1,19 +1,30 @@
-# 🧁 ConfeitarIA
+# 🧁 Mi Cakes — Confeitaria Artesanal
 
-> Sistema de gestão de insumos e custos para confeitaria — com histórico de compras e acompanhamento de evolução de preços.
+> Sistema de gestão de custos, receitas e produtos para a Mi Cakes — confeitaria artesanal personalizada localizada em Macaé/RJ.
+
+**Feito com carinho, pensado para você.**
+
+📍 Cond. Village Horto — Horto — Macaé — RJ
+📱 [(22) 99986-1465](https://wa.me/5522999861465)
+✉️ [micakes.contato@gmail.com](mailto:micakes.contato@gmail.com)
+⏰ Segunda a Segunda, das 9h às 21h
+📷 [@micakesconfeitariaartesanal](https://www.instagram.com/micakesconfeitariaartesanal)
 
 ---
 
-## O que é o ConfeitarIA
+## O que é o Mi Cakes
 
-O ConfeitarIA é uma aplicação desenvolvida para substituir o controle manual em planilhas, oferecendo clareza sobre custos de insumos e permitindo acompanhar como os preços variam ao longo do tempo. O sistema foi projetado para ser simples, confiável e escalável.
+O Mi Cakes é uma aplicação de gestão interna desenvolvida para substituir o controle manual em planilhas, oferecendo clareza sobre custos de insumos, receitas e precificação de produtos, além de permitir acompanhar como os preços variam ao longo do tempo. O sistema foi projetado para ser simples, confiável e escalável.
 
 ## Para que serve
 
 - Cadastrar e manter o cadastro de insumos ativos
-- Registrar cada compra com data, quantidade e valor
+- Registrar cada compra com data, quantidade e valor total; o valor unitário é calculado automaticamente
 - Visualizar o histórico de preços e a variação em gráfico (últimos 12 meses)
 - Consultar rapidamente o valor da última compra de cada insumo
+- Montar componentes reutilizáveis e receitas completas com custo automático em tempo real
+- Precificar produtos com margem, mão de obra e alertas de variação de custo
+- Exibir vitrine pública de produtos com características especiais (Sem Glúten, Sem Lactose, Vegano)
 - Preservar o histórico de forma permanente, sem perda de dados (soft delete)
 
 ---
@@ -47,8 +58,9 @@ O ConfeitarIA é uma aplicação desenvolvida para substituir o controle manual 
 | **Fase 2** | Mantida | Autenticação, usuários e permissões |
 | **Fase 3** | Implementada | Navegação pública, vitrine e estrutura de apresentação |
 | **Fase 4** | **Concluída** | Componentes, receitas, produtos, precificação automática, alertas de variação e vitrine pública |
-| **Fase 5** | A definir | Pedidos, clientes e operação de vendas |
-| **Fase 6** | A definir | Painéis gerenciais, relatórios e integrações |
+| **Fase 5** | **Concluída** | Personalização da marca Mi Cakes — logo, identidade visual, Quem Somos e dados de contato |
+| **Fase 6** | A definir | Pedidos, clientes e operação de vendas |
+| **Fase 7** | A definir | Painéis gerenciais, relatórios e integrações |
 
 > A Fase 3 adiciona navegação pública e acolhedora sem login obrigatório. A barra lateral operacional é habilitada conforme o perfil:
 > - **`Admin`:** Acesso total, incluindo Insumos, Compras, gestão de usuários, Receitas, Produtos, Precificação e Relatórios.
@@ -262,8 +274,8 @@ O preço sugerido usa margem padrão de 100% sobre o custo total. Os custos são
 - 🍰 **Navegação pública e vitrine** → em `docs/SDD-Fase3.md` e `docs/Fase3-Instrucoes.md`
 - 🧁 **Receitas, precificação e produtos** → em `docs/SDD-Fase4.md` e `docs/Fase4-Instrucoes.md`
 - 🛠️ **Ajustes de UX e Fluxo da Fase 4** → em `docs/SDD-Fase4 — Ajustes de UX e Fluxo`, `docs/SDD-Fase4 - Ajuste e revisão.md` e `docs/Fase4-Ajustes-Instrucoes.md`
-- 📋 **Histórico de Requisitos** → em `docs/requisitos-fase1.md`
+| **Documentação Fase 5** | em `docs/SDD-Fase5.md` e `docs/Fase5-Instrucoes.md` |
 
 ---
 
-*ConfeitarIA — Gestão inteligente para sua confeitaria.*
+*Mi Cakes — Feito com carinho, pensado para você.*

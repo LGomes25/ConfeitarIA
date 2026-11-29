@@ -80,12 +80,12 @@ export function PaginaContato() {
                   </Typography>
                   <Typography
                     component="a"
-                    href="https://wa.me/5521999999999"
+                    href="https://wa.me/5522999861465"
                     target="_blank"
                     rel="noopener noreferrer"
                     sx={{ color: 'primary.dark', fontWeight: 600, textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}
                   >
-                    (21) 99999-9999
+                    (22) 99986-1465
                   </Typography>
                 </Box>
               </Box>
@@ -111,10 +111,10 @@ export function PaginaContato() {
                   </Typography>
                   <Typography
                     component="a"
-                    href="tel:+552122222222"
+                    href="tel:+5522999861465"
                     sx={{ color: 'text.primary', fontWeight: 600, textDecoration: 'none' }}
                   >
-                    (21) 2222-2222
+                    (22) 99986-1465
                   </Typography>
                 </Box>
               </Box>
@@ -140,10 +140,10 @@ export function PaginaContato() {
                   </Typography>
                   <Typography
                     component="a"
-                    href="mailto:contato@confeitaria.com.br"
+                    href="mailto:micakes.contato@gmail.com"
                     sx={{ color: 'primary.dark', fontWeight: 600, textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}
                   >
-                    contato@confeitaria.com.br
+                    micakes.contato@gmail.com
                   </Typography>
                 </Box>
               </Box>
@@ -168,7 +168,7 @@ export function PaginaContato() {
                     LOCALIZAÇÃO
                   </Typography>
                   <Typography variant="body2" sx={{ fontWeight: 600, color: 'text.primary' }}>
-                    Petrópolis / RJ — Região Serrana
+                    Cond. Village Horto - Macaé / RJ
                   </Typography>
                 </Box>
               </Box>
@@ -247,4 +247,3 @@ export function PaginaContato() {
     </AppLayout>
   );
 }
-

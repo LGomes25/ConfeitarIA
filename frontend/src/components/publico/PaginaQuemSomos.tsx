@@ -1,34 +1,42 @@
-import { Box, Grid, Paper, Typography } from '@mui/material';
+import { Box, Grid, Link as MuiLink, Paper, Stack, Typography } from '@mui/material';
 import FavoriteOutlinedIcon from '@mui/icons-material/FavoriteOutlined';
 import SpaOutlinedIcon from '@mui/icons-material/SpaOutlined';
 import HandshakeOutlinedIcon from '@mui/icons-material/HandshakeOutlined';
+import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
+import PhoneOutlinedIcon from '@mui/icons-material/PhoneOutlined';
+import EmailOutlinedIcon from '@mui/icons-material/EmailOutlined';
+import ScheduleOutlinedIcon from '@mui/icons-material/ScheduleOutlined';
+import InstagramIcon from '@mui/icons-material/Instagram';
 import { AppLayout } from '../layout/AppLayout';
 import { PageHeader } from '../common/PageHeader';
-import { AvisoConstrucao } from '../common/AvisoConstrucao';
 
 export function PaginaQuemSomos() {
   return (
     <AppLayout>
       <PageHeader
-        title="Quem Somos"
-        description="Conheça a história, o amor e a filosofia por trás das nossas receitas."
-      />
-
-      <AvisoConstrucao
-        titulo="Área Institucional em Expansão..."
-        mensagem="Estamos detalhando nossa história e a trajetória de nossa equipe para compartilhar com você!"
+        title="Um pouquinho sobre nós"
+        //description="Feito com carinho, pensado para você."
       />
 
       {/* Apresentação Principal e História */}
       <Paper elevation={1} sx={{ p: { xs: 3, sm: 5 }, borderRadius: 3, border: '1px solid #f0e7e0', mb: 4 }}>
         <Typography variant="h2" sx={{ mb: 2, fontSize: { xs: '1.4rem', sm: '1.75rem' } }}>
-          Nossa História
+          Mi Cakes — Feito com carinho, pensado para você!
         </Typography>
         <Typography color="text.secondary" sx={{ lineHeight: 1.9, fontSize: 15, mb: 2.5 }}>
-          A <strong>ConfeitarIA</strong> nasceu do desejo genuíno de resgatar o sabor autêntico dos doces feitos em casa, aliando a riqueza da confeitaria clássica ao carinho de cada receita de família.
+          Na MiCakes, acreditamos que cada momento especial merece um toque único de carinho e doçura.
         </Typography>
         <Typography color="text.secondary" sx={{ lineHeight: 1.9, fontSize: 15 }}>
-          O que começou como uma paixão na cozinha transformou-se em um ateliê dedicado a criar momentos especiais na vida das pessoas. Cada bolo, cada recheio e cada decoração carregam nossa dedicação incondicional à qualidade e ao encantamento.
+          Somos uma confeitaria artesanal dedicada a criar produtos personalizados, preparados com cuidado, atenção aos detalhes e muito amor em cada etapa. Cada encomenda é pensada de maneira individualizada, respeitando os gostos, desejos e expectativas de quem escolhe nossos produtos.
+        </Typography>
+        <Typography color="text.secondary" sx={{ lineHeight: 1.9, fontSize: 15, mb: 2.5 }}>
+          Mais do que produzir bolos e doces, queremos proporcionar experiências. Por isso, valorizamos cada cliente, cada história e cada ocasião, oferecendo um atendimento próximo, respeitoso e atencioso.
+        </Typography>
+        <Typography color="text.secondary" sx={{ lineHeight: 1.9, fontSize: 15, mb: 2.5 }}>
+          Aqui, cada detalhe importa. Desde a escolha dos ingredientes até a apresentação final, tudo é feito com dedicação para transformar pequenos momentos em lembranças especiais.
+        </Typography>
+        <Typography color="text.secondary" sx={{ lineHeight: 1.9, fontSize: 15, fontWeight: 700 }}>
+          Mi Cakes: porque cada pessoa é única, e cada doce também merece ser.
         </Typography>
       </Paper>
 
@@ -102,4 +110,3 @@ export function PaginaQuemSomos() {
     </AppLayout>
   );
 }
-

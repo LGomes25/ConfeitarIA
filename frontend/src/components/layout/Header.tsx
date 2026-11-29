@@ -17,7 +17,6 @@ import {
   Toolbar,
   Typography,
 } from '@mui/material';
-import CakeOutlinedIcon from '@mui/icons-material/CakeOutlined';
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
 import MenuRoundedIcon from '@mui/icons-material/MenuRounded';
 import KeyboardArrowDownRoundedIcon from '@mui/icons-material/KeyboardArrowDownRounded';
@@ -115,22 +114,30 @@ export function Header({
               flexShrink: 0,
             }}
           >
-            <Box
-              sx={{
-                width: 36,
-                height: 36,
-                display: 'grid',
-                placeItems: 'center',
-                color: 'primary.dark',
-                bgcolor: '#fbe5ed',
-                borderRadius: 2.5,
-              }}
-            >
-              <CakeOutlinedIcon fontSize="small" />
+            {/* Mobile: ícone quadrado + nome */}
+            <Box sx={{ display: { xs: 'flex', sm: 'none' }, alignItems: 'center', gap: 0.75 }}>
+              <Box
+                component="img"
+                src="/images/logo/mi-cakes-icon.png"
+                alt="Mi Cakes"
+                sx={{ height: 32, width: 32, objectFit: 'contain' }}
+              />
+              <Typography fontFamily='"Dancing Script", cursive' fontWeight={800} fontSize= {{ xs: 32, sm: 28 }} color="text.primary" sx={{ letterSpacing: '0.01em' }}>
+                Mi Cakes
+              </Typography>
             </Box>
-            <Typography variant="h6" fontWeight={800} letterSpacing="-0.03em" sx={{ display: { xs: 'none', sm: 'block' } }}>
-              ConfeitarIA
-            </Typography>
+            {/* Desktop: logo completa + nome */}
+            <Box sx={{ display: { xs: 'none', sm: 'flex' }, alignItems: 'center', gap: 1 }}>
+              <Box
+                component="img"
+                src="/images/logo/mi-cakes-logo.png"
+                alt="Mi Cakes"
+                sx={{ height: 40, maxWidth: 190, objectFit: 'contain' }}
+              />
+              <Typography fontFamily='"Dancing Script", cursive' fontWeight={800} fontSize= {{ xs: 32, sm: 28 }} color="text.primary" sx={{ letterSpacing: '0.01em' }}>
+                Mi Cakes
+              </Typography>
+            </Box>
           </Box>
 
           {/* Navegação Central: Início · Produtos · Quem Somos · Contato */}
@@ -291,21 +298,11 @@ export function Header({
       >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2, pb: 2, mb: 1.5, borderBottom: '1px solid #f0e7e0' }}>
           <Box
-            sx={{
-              width: 38,
-              height: 38,
-              display: 'grid',
-              placeItems: 'center',
-              color: 'primary.dark',
-              bgcolor: '#fbe5ed',
-              borderRadius: 2,
-            }}
-          >
-            <CakeOutlinedIcon />
-          </Box>
-          <Typography fontWeight={800} letterSpacing="-0.03em">
-            ConfeitarIA
-          </Typography>
+            component="img"
+            src="/images/logo/mi-cakes-logo.png"
+            alt="Mi Cakes"
+            sx={{ height: 38, maxWidth: 210, objectFit: 'contain' }}
+          />
         </Box>
         <List sx={{ pt: 0 }}>
           {publicLinks.map((item) => {

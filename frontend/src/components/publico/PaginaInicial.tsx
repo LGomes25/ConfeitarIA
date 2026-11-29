@@ -6,14 +6,14 @@ import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded';
 import { Link } from 'react-router-dom';
 import { AppLayout } from '../layout/AppLayout';
 import { PageHeader } from '../common/PageHeader';
-import { AvisoConstrucao } from '../common/AvisoConstrucao';
+import { formatCurrentDate } from '../../utils/format';
 
 export function PaginaInicial() {
   return (
     <AppLayout>
       <PageHeader
-        title="Bem-vindo à ConfeitarIA"
-        description="A arte da confeitaria artesanal com dedicação, sabor e afeto em cada detalhe."
+        title="Seja bem-vindo(a) à Mi Cakes"
+        description={formatCurrentDate()}
       />
 
       {/* Destaque Principal (Hero) */}
@@ -29,22 +29,13 @@ export function PaginaInicial() {
         }}
       >
         <Box
-          sx={{
-            width: 72,
-            height: 72,
-            mx: 'auto',
-            mb: 2.5,
-            display: 'grid',
-            placeItems: 'center',
-            color: 'primary.dark',
-            bgcolor: '#fbe5ed',
-            borderRadius: 4,
-          }}
-        >
-          <CakeOutlinedIcon sx={{ fontSize: 40 }} />
-        </Box>
-        <Typography variant="h1" sx={{ fontSize: { xs: '1.8rem', sm: '2.5rem' }, mb: 2 }}>
-          Doces artesanais para momentos inesquecíveis
+          component="img"
+          src="/images/logo/mi-cakes-logo.png"
+          alt="Mi Cakes"
+          sx={{ width: { xs: 210, sm: 300 }, maxWidth: '100%', height: 'auto', mx: 'auto', mb: 2.5, display: 'block' }}
+        />
+        <Typography variant="h1" sx={{ fontFamily:'"Dancing Script", cursive', fontWeight:800, fontSize: { xs: '2.5rem', sm: '3.5rem' }, mb: 2 }}>
+          Mi Cakes
         </Typography>
         <Typography
           color="text.secondary"
@@ -64,11 +55,6 @@ export function PaginaInicial() {
         </Button>
       </Paper>
 
-      {/* Aviso de Construção Padronizado */}
-      <AvisoConstrucao
-        titulo="Estamos preparando algo especial..."
-        mensagem="Em breve você poderá conferir nosso cardápio completo e fazer encomendas diretamente por aqui!"
-      />
 
       {/* Destaques Institucionais */}
       <Grid container spacing={3} sx={{ mt: 1 }}>
@@ -117,4 +103,3 @@ export function PaginaInicial() {
     </AppLayout>
   );
 }
-
