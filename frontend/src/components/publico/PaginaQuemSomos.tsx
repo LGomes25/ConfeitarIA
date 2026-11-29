@@ -1,12 +1,7 @@
-import { Box, Grid, Link as MuiLink, Paper, Stack, Typography } from '@mui/material';
+import { Box, Grid, Paper, Typography } from '@mui/material';
 import FavoriteOutlinedIcon from '@mui/icons-material/FavoriteOutlined';
 import SpaOutlinedIcon from '@mui/icons-material/SpaOutlined';
 import HandshakeOutlinedIcon from '@mui/icons-material/HandshakeOutlined';
-import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
-import PhoneOutlinedIcon from '@mui/icons-material/PhoneOutlined';
-import EmailOutlinedIcon from '@mui/icons-material/EmailOutlined';
-import ScheduleOutlinedIcon from '@mui/icons-material/ScheduleOutlined';
-import InstagramIcon from '@mui/icons-material/Instagram';
 import { AppLayout } from '../layout/AppLayout';
 import { PageHeader } from '../common/PageHeader';
 
