@@ -122,7 +122,7 @@ export function Header({
                 alt="Mi Cakes"
                 sx={{ height: 32, width: 32, objectFit: 'contain' }}
               />
-              <Typography fontWeight={800} fontSize={15} color="text.primary" sx={{ letterSpacing: '0.01em' }}>
+              <Typography fontFamily='"Dancing Script", cursive' fontWeight={800} fontSize= {{ xs: 32, sm: 28 }} color="text.primary" sx={{ letterSpacing: '0.01em' }}>
                 Mi Cakes
               </Typography>
             </Box>
@@ -134,7 +134,7 @@ export function Header({
                 alt="Mi Cakes"
                 sx={{ height: 40, maxWidth: 190, objectFit: 'contain' }}
               />
-              <Typography fontWeight={800} fontSize={16} color="text.primary" sx={{ letterSpacing: '0.01em' }}>
+              <Typography fontFamily='"Dancing Script", cursive' fontWeight={800} fontSize= {{ xs: 32, sm: 28 }} color="text.primary" sx={{ letterSpacing: '0.01em' }}>
                 Mi Cakes
               </Typography>
             </Box>

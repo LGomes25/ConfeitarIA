@@ -14,14 +14,14 @@ export function PaginaQuemSomos() {
   return (
     <AppLayout>
       <PageHeader
-        title="Mi Cakes"
-        description="Feito com carinho, pensado para você."
+        title="Um pouquinho sobre nós"
+        //description="Feito com carinho, pensado para você."
       />
 
       {/* Apresentação Principal e História */}
       <Paper elevation={1} sx={{ p: { xs: 3, sm: 5 }, borderRadius: 3, border: '1px solid #f0e7e0', mb: 4 }}>
         <Typography variant="h2" sx={{ mb: 2, fontSize: { xs: '1.4rem', sm: '1.75rem' } }}>
-          MiCakes — Feito com carinho, pensado para você!
+          Mi Cakes — Feito com carinho, pensado para você!
         </Typography>
         <Typography color="text.secondary" sx={{ lineHeight: 1.9, fontSize: 15, mb: 2.5 }}>
           Na MiCakes, acreditamos que cada momento especial merece um toque único de carinho e doçura.
@@ -36,7 +36,7 @@ export function PaginaQuemSomos() {
           Aqui, cada detalhe importa. Desde a escolha dos ingredientes até a apresentação final, tudo é feito com dedicação para transformar pequenos momentos em lembranças especiais.
         </Typography>
         <Typography color="text.secondary" sx={{ lineHeight: 1.9, fontSize: 15, fontWeight: 700 }}>
-          MiCakes: porque cada pessoa é única, e cada doce também merece ser.
+          Mi Cakes: porque cada pessoa é única, e cada doce também merece ser.
         </Typography>
       </Paper>
 
@@ -79,40 +79,6 @@ export function PaginaQuemSomos() {
           </Paper>
         </Grid>
 
-        <Paper elevation={0} sx={{ p: { xs: 3, sm: 4 }, mt: 4, borderRadius: 3, bgcolor: '#fff5ef', border: '1px solid #f6e8df' }}>
-          <Typography variant="h2" sx={{ mb: 2, fontSize: { xs: '1.3rem', sm: '1.5rem' } }}>
-            Contato
-          </Typography>
-          <Stack spacing={1.2}>
-            <Stack direction="row" spacing={1} alignItems="center">
-              <LocationOnOutlinedIcon color="primary" />
-              <Typography>Cond. Village Horto — Horto — Macaé — RJ</Typography>
-            </Stack>
-            <MuiLink href="https://wa.me/5522999861465" target="_blank" rel="noopener noreferrer" underline="hover" color="inherit">
-              <Stack direction="row" spacing={1} alignItems="center">
-                <PhoneOutlinedIcon color="primary" />
-                <Typography>(22) 99986-1465</Typography>
-              </Stack>
-            </MuiLink>
-            <MuiLink href="mailto:micakes.contato@gmail.com" underline="hover" color="inherit">
-              <Stack direction="row" spacing={1} alignItems="center">
-                <EmailOutlinedIcon color="primary" />
-                <Typography>micakes.contato@gmail.com</Typography>
-              </Stack>
-            </MuiLink>
-            <Stack direction="row" spacing={1} alignItems="center">
-              <ScheduleOutlinedIcon color="primary" />
-              <Typography>Segunda a Segunda, das 9h às 21h</Typography>
-            </Stack>
-            <MuiLink href="https://www.instagram.com/micakesconfeitariaartesanal?r=nametag" target="_blank" rel="noopener noreferrer" underline="hover" color="inherit">
-              <Stack direction="row" spacing={1} alignItems="center">
-                <InstagramIcon color="primary" />
-                <Typography>@micakesconfeitariaartesanal</Typography>
-              </Stack>
-            </MuiLink>
-          </Stack>
-        </Paper>
-
         <Grid item xs={12} md={4}>
           <Paper elevation={0} sx={{ p: 3, height: '100%', bgcolor: '#ffffff', border: '1px solid #f0e7e0', borderRadius: 3 }}>
             <Box sx={{ color: 'primary.main', mb: 1.5 }}>
@@ -144,4 +110,3 @@ export function PaginaQuemSomos() {
     </AppLayout>
   );
 }
-

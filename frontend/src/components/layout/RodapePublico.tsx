@@ -16,7 +16,10 @@ export function RodapePublico() {
         {/* Lado esquerdo: logo + nome */}
         <Stack direction="row" spacing={1.2} alignItems="center">
           <Box component="img" src="/images/logo/mi-cakes-icon.png" alt="Mi Cakes" sx={{ width: 42, height: 42, objectFit: 'contain' }} />
-          <Typography fontWeight={800} fontSize={16}>Mi Cakes</Typography>
+          {/*<Typography fontWeight={800} fontSize={16}>Mi Cakes</Typography>*/}
+          <Typography fontFamily='"Dancing Script", cursive' fontWeight={800} fontSize= {{ xs: 32, sm: 24 }} color="text.primary" sx={{ letterSpacing: '0.01em' }}>
+            Mi Cakes
+          </Typography>
         </Stack>
 
         {/* Lado direito: endereço 🧁 telefone 🧁 instagram — ocupa todo o espaço restante */}

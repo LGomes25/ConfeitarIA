@@ -6,13 +6,14 @@ import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded';
 import { Link } from 'react-router-dom';
 import { AppLayout } from '../layout/AppLayout';
 import { PageHeader } from '../common/PageHeader';
+import { formatCurrentDate } from '../../utils/format';
 
 export function PaginaInicial() {
   return (
     <AppLayout>
       <PageHeader
-        title="Mi Cakes"
-        description="Feito com carinho, pensado para você."
+        title="Seja bem-vindo(a) à Mi Cakes"
+        description={formatCurrentDate()}
       />
 
       {/* Destaque Principal (Hero) */}
@@ -33,7 +34,7 @@ export function PaginaInicial() {
           alt="Mi Cakes"
           sx={{ width: { xs: 210, sm: 300 }, maxWidth: '100%', height: 'auto', mx: 'auto', mb: 2.5, display: 'block' }}
         />
-        <Typography variant="h1" sx={{ fontSize: { xs: '1.8rem', sm: '2.5rem' }, mb: 2 }}>
+        <Typography variant="h1" sx={{ fontFamily:'"Dancing Script", cursive', fontWeight:800, fontSize: { xs: '2.5rem', sm: '3.5rem' }, mb: 2 }}>
           Mi Cakes
         </Typography>
         <Typography
@@ -102,4 +103,3 @@ export function PaginaInicial() {
     </AppLayout>
   );
 }
-
