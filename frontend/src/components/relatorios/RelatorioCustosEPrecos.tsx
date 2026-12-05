@@ -11,6 +11,7 @@ import { fase4Service } from '../../services/fase4Service';
 import { getApiErrorMessage } from '../../services/api';
 import { EmptyState, LoadingState } from '../feedback/AsyncStates';
 import { PageHeader } from '../common/PageHeader';
+import { NameSearchField } from '../common/NameSearchField';
 import { formatCurrency, formatDate } from '../../utils/format';
 
 type MarginFilter = 'todos' | 'saudavel' | 'boa' | 'atencao' | 'abaixo' | 'acima';
@@ -22,11 +23,13 @@ export function RelatorioCustosEPrecos() {
   const { data, loading, error, reload } = useAsyncData(carregar);
   const [alertOnly, setAlertOnly] = useState(false);
   const [margin, setMargin] = useState<MarginFilter>('todos');
+  const [termoBusca, setTermoBusca] = useState('');
   const [exportError, setExportError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [sortKey, setSortKey] = useState<SortKey>('variacaoCustoPercentual');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
   const filtered = useMemo(() => (data ?? []).filter((row) => {
+    if (!row.nomePublico.toLocaleLowerCase().includes(termoBusca.trim().toLocaleLowerCase())) return false;
     if (alertOnly && !row.alertaVariacaoPreco) return false;
     const suggested = row.margemSugeridaPercentual;
     const margem = row.margemRealSobreCusto;
@@ -36,7 +39,7 @@ export function RelatorioCustosEPrecos() {
     if (margin === 'abaixo' && row.margemRealSobreCusto >= suggested) return false;
     if (margin === 'acima' && row.margemRealSobreCusto <= suggested) return false;
     return true;
-  }), [alertOnly, data, margin]);
+  }), [alertOnly, data, margin, termoBusca]);
 
   const sorted = useMemo(() => {
     return [...filtered].sort((a, b) => {
@@ -135,7 +138,7 @@ export function RelatorioCustosEPrecos() {
   const exportar = async () => {
     setExporting(true); setExportError(null);
     try {
-      const file = margin === 'acima'
+      const file = margin === 'acima' || termoBusca.trim()
         ? new Blob([
           [
             ['Produto', 'Última atualização', 'Custo total', 'Preço final', 'Margem real sobre custo', 'Margem real sobre venda', 'Alerta', 'Variação percentual'].join(';'),
@@ -169,11 +172,12 @@ export function RelatorioCustosEPrecos() {
     <>
       <PageHeader title="Custos e preços" description="Acompanhe custo total, preço sugerido, margem e alertas de variação." action={<Button variant="outlined" startIcon={<DownloadOutlinedIcon />} onClick={() => void exportar()} disabled={exporting}>{exporting ? 'Exportando...' : 'Exportar planilha'}</Button>} />
       {exportError && <Alert severity="error" sx={{ mb: 2 }}>{exportError}</Alert>}
-      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mb: 2 }}>
-        <TextField select label="Variação de custo" value={alertOnly ? 'alertas' : 'todos'} onChange={(event) => setAlertOnly(event.target.value === 'alertas')} sx={{ minWidth: 210 }}>
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} flexWrap="wrap" useFlexGap sx={{ mb: 2 }}>
+        <NameSearchField value={termoBusca} onChange={setTermoBusca} desktopWidth={480} size="medium" />
+        <TextField select label="Variação de custo" value={alertOnly ? 'alertas' : 'todos'} onChange={(event) => setAlertOnly(event.target.value === 'alertas')} sx={{ minWidth: { xs: '100%', sm: 210 } }}>
           <MenuItem value="todos">Todos os ativos</MenuItem><MenuItem value="alertas">Somente com alerta</MenuItem>
         </TextField>
-        <TextField select label="Filtrar por margem" value={margin} onChange={(event) => setMargin(event.target.value as MarginFilter)} sx={{ minWidth: 240 }}>
+        <TextField select label="Filtrar por margem" value={margin} onChange={(event) => setMargin(event.target.value as MarginFilter)} sx={{ minWidth: { xs: '100%', sm: 240 } }}>
           <MenuItem value="todos">Todas as margens</MenuItem>
           <MenuItem value="saudavel">≥ 100% (Saudável)</MenuItem>
           <MenuItem value="boa">80% a 99%</MenuItem>
@@ -187,7 +191,7 @@ export function RelatorioCustosEPrecos() {
       </Typography>
       {loading && <LoadingState label="Carregando relatório de custos e preços..." />}
       {!loading && error && <Alert severity="error" action={<Button color="inherit" onClick={reload}>Tentar novamente</Button>}>{error}</Alert>}
-      {!loading && !error && !filtered.length && <Paper><EmptyState>Nenhum produto corresponde aos filtros.</EmptyState></Paper>}
+      {!loading && !error && !filtered.length && <Paper><EmptyState>{termoBusca.trim() ? 'Nenhum item encontrado com o termo pesquisado' : 'Nenhum produto corresponde aos filtros.'}</EmptyState></Paper>}
       {!loading && !error && Boolean(filtered.length) && (
         <Paper sx={{ overflowX: 'auto', border: '1px solid #f0e7e0', borderRadius: 3 }}>
           <Table aria-label="Relatório de custos e preços">

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Box,
@@ -25,6 +25,7 @@ import PauseCircleOutlineRoundedIcon from '@mui/icons-material/PauseCircleOutlin
 import PlayCircleOutlineRoundedIcon from '@mui/icons-material/PlayCircleOutlineRounded';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { PageHeader } from '../../components/common/PageHeader';
+import { NameSearchField } from '../../components/common/NameSearchField';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { EmptyState, ErrorState, LoadingState } from '../../components/feedback/AsyncStates';
 import { ProdutoForm, type IngredienteItem } from '../../components/produtos/ProdutoForm';
@@ -51,6 +52,7 @@ export function ProdutosListaPage() {
     }) ?? false;
 
   const [status, setStatus] = useState('ativos');
+  const [termoBusca, setTermoBusca] = useState('');
   const [origem, setOrigem] = useState('todos');
   const [tipo, setTipo] = useState('todos');
   const [alerta, setAlerta] = useState('todos');
@@ -65,6 +67,10 @@ export function ProdutosListaPage() {
     [status, origem, tipo, alerta, version],
   );
   const { data: produtos, loading, error, reload } = useAsyncData(carregar);
+  const produtosFiltrados = useMemo(() => {
+    const termo = termoBusca.trim().toLocaleLowerCase();
+    return (produtos ?? []).filter((produto) => produto.nomePublico.toLocaleLowerCase().includes(termo));
+  }, [produtos, termoBusca]);
 
   const inativar = async () => {
     if (!alvo) return;
@@ -137,6 +143,7 @@ export function ProdutosListaPage() {
           useFlexGap
           sx={{ mb: 1 }}
         >
+          <NameSearchField value={termoBusca} onChange={setTermoBusca} desktopWidth={340} />
           <TextField
             select
             size="small"
@@ -193,16 +200,21 @@ export function ProdutosListaPage() {
           </TextField>
         </Stack>
 
+        {!loading && !error && (
+          <Typography variant="body2" color="text.secondary">
+            Exibindo {produtosFiltrados.length} {produtosFiltrados.length === 1 ? 'produto' : 'produtos'}
+          </Typography>
+        )}
         {loading && <LoadingState label="Carregando produtos..." />}
         {!loading && error && (
           <Alert severity="error" action={<Button color="inherit" onClick={reload}>Tentar novamente</Button>}>
             {error}
           </Alert>
         )}
-        {!loading && !error && (!produtos || produtos.length === 0) && (
-          <Paper><EmptyState>Nenhum produto encontrado com os filtros selecionados.</EmptyState></Paper>
+        {!loading && !error && produtosFiltrados.length === 0 && (
+          <Paper><EmptyState>{termoBusca.trim() ? 'Nenhum item encontrado com o termo pesquisado' : 'Nenhum produto encontrado com os filtros selecionados.'}</EmptyState></Paper>
         )}
-        {!loading && !error && Boolean(produtos?.length) && (
+        {!loading && !error && Boolean(produtosFiltrados.length) && (
           <Paper sx={{ overflowX: 'auto', border: '1px solid #f0e7e0', borderRadius: 3 }}>
             <Table aria-label="Produtos cadastrados">
               <TableHead>
@@ -216,7 +228,7 @@ export function ProdutosListaPage() {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {produtos?.map((produto) => {
+                {produtosFiltrados.map((produto) => {
                   const tipoLabel =
                     TIPOS_PRODUTO.find((t) => t.value === produto.tipoProduto)?.label ?? '—';
                   const origemLabel = produto.receitaCompletaId

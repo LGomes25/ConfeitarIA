@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, Chip, IconButton, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography } from '@mui/material';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
@@ -9,6 +9,7 @@ import PauseCircleOutlineRoundedIcon from '@mui/icons-material/PauseCircleOutlin
 import PlayCircleOutlineRoundedIcon from '@mui/icons-material/PlayCircleOutlineRounded';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { PageHeader } from '../../components/common/PageHeader';
+import { NameSearchField } from '../../components/common/NameSearchField';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { ItemReceitaEditor, type ItemReceitaDraft } from '../../components/receitas/ItemReceitaEditor';
 import { EmptyState, LoadingState } from '../../components/feedback/AsyncStates';
@@ -51,6 +52,7 @@ function getItens(value: Componente | ReceitaCompleta): Array<ItemReceitaDraft &
 
 export function ListaReceitasPage({ tipo }: { tipo: ReceitaTipo }) {
   const [mostrarInativos, setMostrarInativos] = useState(false);
+  const [termoBusca, setTermoBusca] = useState('');
   const [alvo, setAlvo] = useState<Componente | ReceitaCompleta | null>(null);
   const [erroAcao, setErroAcao] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
@@ -62,6 +64,10 @@ export function ListaReceitasPage({ tipo }: { tipo: ReceitaTipo }) {
   const { data, loading, error, reload } = useAsyncData(carregar);
   const itens = (data ?? []) as Array<Componente | ReceitaCompleta>;
   const labels = config[tipo];
+  const itensFiltrados = useMemo(() => {
+    const termo = termoBusca.trim().toLocaleLowerCase();
+    return itens.filter((item) => item.nome.toLocaleLowerCase().includes(termo));
+  }, [itens, termoBusca]);
 
   const inativar = async () => {
     if (!alvo) return;
@@ -114,26 +120,34 @@ export function ListaReceitasPage({ tipo }: { tipo: ReceitaTipo }) {
       />
       {erroAcao && <Alert severity="error" sx={{ mb: 2 }}>{erroAcao}</Alert>}
       <Stack spacing={2}>
-        <TextField
-          select
-          size="small"
-          label="Exibir"
-          value={mostrarInativos ? 'inativos' : 'ativos'}
-          onChange={(event) => setMostrarInativos(event.target.value === 'inativos')}
-          sx={{ width: { xs: '100%', sm: 220 } }}
-        >
-          <MenuItem value="ativos">Ativos</MenuItem>
-          <MenuItem value="inativos">Inativos</MenuItem>
-        </TextField>
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+          <NameSearchField value={termoBusca} onChange={setTermoBusca} desktopWidth={440} />
+          <TextField
+            select
+            size="small"
+            label="Exibir"
+            value={mostrarInativos ? 'inativos' : 'ativos'}
+            onChange={(event) => setMostrarInativos(event.target.value === 'inativos')}
+            sx={{ width: { xs: '100%', sm: 220 } }}
+          >
+            <MenuItem value="ativos">Ativos</MenuItem>
+            <MenuItem value="inativos">Inativos</MenuItem>
+          </TextField>
+        </Stack>
+        {!loading && !error && (
+          <Typography variant="body2" color="text.secondary">
+            Exibindo {itensFiltrados.length} {itensFiltrados.length === 1 ? 'item' : 'itens'}
+          </Typography>
+        )}
         {loading && <LoadingState label={`Carregando ${labels.plural.toLowerCase()}...`} />}
         {!loading && error && <Alert severity="error" action={<Button color="inherit" onClick={reload}>Tentar novamente</Button>}>{error}</Alert>}
-        {!loading && !error && !itens.length && <Paper><EmptyState>Nenhum cadastro encontrado.</EmptyState></Paper>}
-        {!loading && !error && Boolean(itens.length) && (
+        {!loading && !error && !itensFiltrados.length && <Paper><EmptyState>{termoBusca.trim() ? 'Nenhum item encontrado com o termo pesquisado' : 'Nenhum cadastro encontrado.'}</EmptyState></Paper>}
+        {!loading && !error && Boolean(itensFiltrados.length) && (
           <Paper sx={{ overflowX: 'auto', border: '1px solid #f0e7e0', borderRadius: 3 }}>
             <Table aria-label={`Lista de ${labels.plural.toLowerCase()}`}>
               <TableHead><TableRow><TableCell>Nome</TableCell><TableCell>Tempo</TableCell><TableCell>Insumos</TableCell><TableCell>Custo</TableCell><TableCell>Status</TableCell><TableCell align="center">Ações</TableCell></TableRow></TableHead>
               <TableBody>
-                {itens.map((item) => (
+                {itensFiltrados.map((item) => (
                   <TableRow key={item.id} hover>
                     <TableCell>
                       <Typography
