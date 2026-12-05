@@ -149,8 +149,13 @@ npm run build
 
 ### Funcionalidades disponíveis
 - Listagem de insumos com filtros por ativos, inativos ou todos
+- Busca reutilizável por nome nas listas de Insumos, Componentes, Receitas Completas, Produtos e Custos e Preços; filtra em tempo real sem diferenciar maiúsculas/minúsculas e funciona em conjunto com os demais filtros
+- Campo de busca responsivo, com largura ampliada em desktop e largura total em telas menores; contagens acompanham os resultados e uma mensagem amigável é exibida quando não há correspondências
 - Cadastro, edição, inativação e reativação de insumos
 - Registro de compras de insumos ativos; o valor unitário é calculado pela API
+- Na tela de Registrar Compra, a última compra aparece ao selecionar o insumo, com o valor total em destaque
+- Layout de Compras reorganizado: dica compacta ao lado do formulário e histórico alinhado à largura do formulário abaixo; em telas pequenas, os blocos ficam empilhados
+- Histórico completo das compras do insumo selecionado, com opção de exclusão e confirmação
 - Detalhes do insumo com custo atual, última compra, histórico e gráfico de preços dos últimos 12 meses
 - Exclusão de compras individuais, mantendo o insumo e os demais registros
 - Layout responsivo para celular e laptop, com mensagens de carregamento e erro
