@@ -201,8 +201,11 @@ export function AppLayout({ children, mostrarBarraLateral }: AppLayoutProps) {
       <Box
         component="main"
         sx={{
+          display: 'flex',
+          flexDirection: 'column',
           flexGrow: 1,
           minWidth: 0,
+          minHeight: '100vh',
           width: exibirBarraLateral ? { md: `calc(100% - ${drawerWidth}px)` } : '100%',
         }}
       >
@@ -212,6 +215,7 @@ export function AppLayout({ children, mostrarBarraLateral }: AppLayoutProps) {
             maxWidth: exibirBarraLateral ? 1440 : 1200,
             mx: 'auto',
             p: { xs: 2, sm: 3, lg: 4 },
+            flexGrow: 1,
           }}
         >
           {children ?? <Outlet />}

@@ -151,6 +151,7 @@ npm run build
 - Listagem de insumos com filtros por ativos, inativos ou todos
 - Busca reutilizável por nome nas listas de Insumos, Componentes, Receitas Completas, Produtos e Custos e Preços; filtra em tempo real sem diferenciar maiúsculas/minúsculas e funciona em conjunto com os demais filtros
 - Campo de busca responsivo, com largura ampliada em desktop e largura total em telas menores; contagens acompanham os resultados e uma mensagem amigável é exibida quando não há correspondências
+- Layout e navegação: rodapé posicionado no fundo da janela em páginas curtas e após o conteúdo em páginas longas, usando Flexbox no layout global
 - Cadastro, edição, inativação e reativação de insumos
 - Registro de compras de insumos ativos; o valor unitário é calculado pela API
 - Na tela de Registrar Compra, a última compra aparece ao selecionar o insumo, com o valor total em destaque
