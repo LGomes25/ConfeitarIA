@@ -68,6 +68,8 @@ export function CompraForm({
     });
     if (saved) {
       initialSelectionApplied.current = true;
+      setInsumoId('');
+      onInsumoChange('');
       setDataCompra(todayAsInputValue());
       setQuantidade('');
       setValorTotal('');
