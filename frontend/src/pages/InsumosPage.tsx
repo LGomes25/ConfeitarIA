@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   Alert,
   Box,
@@ -10,10 +10,11 @@ import {
 } from '@mui/material';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import { PageHeader } from '../components/common/PageHeader';
+import { NameSearchField } from '../components/common/NameSearchField';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { InsumoFormDialog } from '../components/forms/InsumoFormDialog';
 import { InsumosTable } from '../components/data/InsumosTable';
-import { ErrorState, LoadingState } from '../components/feedback/AsyncStates';
+import { EmptyState, ErrorState, LoadingState } from '../components/feedback/AsyncStates';
 import { insumosService, type StatusInsumos } from '../services/insumosService';
 import { getApiErrorMessage } from '../services/api';
 import type { Insumo, InsumoFormData } from '../types/insumo';
@@ -21,6 +22,7 @@ import { useAsyncData } from '../hooks/useAsyncData';
 
 export function InsumosPage() {
   const [status, setStatus] = useState<StatusInsumos>('ativos');
+  const [termoBusca, setTermoBusca] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const [selectedInsumo, setSelectedInsumo] = useState<Insumo | null>(null);
   const [statusTarget, setStatusTarget] = useState<Insumo | null>(null);
@@ -29,6 +31,10 @@ export function InsumosPage() {
 
   const loadInsumos = useCallback(() => insumosService.listar(status), [status]);
   const { data: insumos, loading, error, reload } = useAsyncData(loadInsumos);
+  const insumosFiltrados = useMemo(() => {
+    const termo = termoBusca.trim().toLocaleLowerCase();
+    return (insumos ?? []).filter((insumo) => insumo.nome.toLocaleLowerCase().includes(termo));
+  }, [insumos, termoBusca]);
 
   const openCreateForm = () => {
     setSelectedInsumo(null);
@@ -127,9 +133,16 @@ export function InsumosPage() {
                 Lista de insumos
               </Box>
               <Box component="span" sx={{ display: 'block', mt: 0.3, color: 'text.secondary', fontSize: 13 }}>
-                {insumos?.length ?? 0} {insumos?.length === 1 ? 'item' : 'itens'}
+                {insumosFiltrados.length} {insumosFiltrados.length === 1 ? 'item' : 'itens'}
               </Box>
             </Box>
+          </Box>
+          <Stack
+            direction={{ xs: 'column', sm: 'row' }}
+            spacing={1.5}
+            sx={{ mb: 2 }}
+          >
+            <NameSearchField value={termoBusca} onChange={setTermoBusca} desktopWidth={380} />
             <TextField
               select
               size="small"
@@ -145,15 +158,19 @@ export function InsumosPage() {
               <MenuItem value="inativos">Inativos</MenuItem>
               <MenuItem value="todos">Todos</MenuItem>
             </TextField>
-          </Box>
+          </Stack>
           {loading && <LoadingState label="Carregando insumos..." />}
           {!loading && error && <ErrorState message={error} />}
           {!loading && !error && (
-            <InsumosTable
-              insumos={insumos ?? []}
-              onEdit={openEditForm}
-              onChangeStatus={changeStatus}
-            />
+            insumosFiltrados.length === 0 && termoBusca.trim() ? (
+              <Paper variant="outlined"><EmptyState>Nenhum item encontrado com o termo pesquisado</EmptyState></Paper>
+            ) : (
+              <InsumosTable
+                insumos={insumosFiltrados}
+                onEdit={openEditForm}
+                onChangeStatus={changeStatus}
+              />
+            )
           )}
         </Paper>
       </Stack>

@@ -8,8 +8,6 @@ import {
   IconButton,
   InputAdornment,
   List,
-  ListItemButton,
-  ListItemText,
   Menu,
   MenuItem,
   Snackbar,
@@ -22,21 +20,16 @@ import MenuRoundedIcon from '@mui/icons-material/MenuRounded';
 import KeyboardArrowDownRoundedIcon from '@mui/icons-material/KeyboardArrowDownRounded';
 import AccountCircleOutlinedIcon from '@mui/icons-material/AccountCircleOutlined';
 import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined';
+import KeyOutlinedIcon from '@mui/icons-material/KeyOutlined';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { PublicNavigationItems, publicLinks } from './PublicNavigationItems';
 
 interface HeaderProps {
   mostrarBarraLateral?: boolean;
   onAbrirBarraLateral?: () => void;
   drawerWidth?: number;
 }
-
-const publicLinks = [
-  { label: 'Início', path: '/' },
-  { label: 'Produtos', path: '/produtos' },
-  { label: 'Quem Somos', path: '/quem-somos' },
-  { label: 'Contato', path: '/contato' },
-];
 
 export function Header({
   mostrarBarraLateral = false,
@@ -51,6 +44,7 @@ export function Header({
   const [avisoBusca, setAvisoBusca] = useState(false);
   const [anchorElUser, setAnchorElUser] = useState<null | HTMLElement>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const mobileMenuOpensSidebar = Boolean(mostrarBarraLateral && onAbrirBarraLateral);
 
   const handleOpenUserMenu = (event: MouseEvent<HTMLElement>) => {
     setAnchorElUser(event.currentTarget);
@@ -62,6 +56,7 @@ export function Header({
 
   const handleLogout = async () => {
     handleCloseUserMenu();
+    setMobileNavOpen(false);
     await sair();
     navigate('/');
   };
@@ -89,17 +84,17 @@ export function Header({
           zIndex: (theme) => theme.zIndex.appBar,
         }}
       >
-        <Toolbar sx={{ minHeight: '68px !important', px: { xs: 1.5, sm: 3 }, gap: 1.5 }}>
-          {/* Botão de abrir barra lateral em telas pequenas quando ativa */}
-          {mostrarBarraLateral && onAbrirBarraLateral && (
-            <IconButton
-              onClick={onAbrirBarraLateral}
-              aria-label="Abrir menu lateral"
-              sx={{ display: { md: 'none' }, mr: 0.5 }}
-            >
-              <MenuRoundedIcon />
-            </IconButton>
-          )}
+        <Toolbar sx={{ minHeight: '68px !important', px: { xs: 1.5, sm: 3 }, gap: 1.5, position: 'relative' }}>
+          <IconButton
+            onClick={() => {
+              if (mobileMenuOpensSidebar) onAbrirBarraLateral?.();
+              else setMobileNavOpen(true);
+            }}
+            aria-label={mobileMenuOpensSidebar ? 'Abrir menu lateral' : 'Abrir menu de navegação'}
+            sx={{ display: { xs: 'flex', md: 'none' }, flexShrink: 0 }}
+          >
+            <MenuRoundedIcon />
+          </IconButton>
 
           {/* Logo e Nome da Aplicação */}
           <Box
@@ -181,7 +176,15 @@ export function Header({
           <Box sx={{ flex: { xs: 1, md: '0 0 auto' } }} />
 
           {/* Campo de Busca à Direita */}
-          <Box component="form" onSubmit={handleSearchSubmit} sx={{ display: 'flex', alignItems: 'center' }}>
+          <Box
+            component="form"
+            onSubmit={handleSearchSubmit}
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              '@media (max-width: 767px)': { display: 'none' },
+            }}
+          >
             <TextField
               size="small"
               placeholder="Buscar..."
@@ -221,6 +224,7 @@ export function Header({
                   textTransform: 'none',
                   px: 1.5,
                   borderRadius: 2,
+                  '@media (max-width: 767px)': { display: 'none' },
                 }}
               >
                 <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
@@ -257,6 +261,20 @@ export function Header({
                   Sair
                 </MenuItem>
               </Menu>
+              <Button
+                onClick={() => void handleLogout()}
+                color="error"
+                size="small"
+                startIcon={<LogoutOutlinedIcon />}
+                sx={{
+                  display: 'none',
+                  borderRadius: 2,
+                  flexShrink: 0,
+                  '@media (max-width: 767px)': { display: 'flex' },
+                }}
+              >
+                Sair
+              </Button>
             </>
           ) : (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -275,84 +293,88 @@ export function Header({
           )}
 
           {/* Menu Hambúrguer para Telas Pequenas (< md) */}
-          <IconButton
-            onClick={() => setMobileNavOpen(true)}
-            aria-label="Abrir menu de navegação"
-            sx={{ display: { xs: 'flex', md: 'none' }, ml: 0.5 }}
-          >
-            <MenuRoundedIcon />
-          </IconButton>
         </Toolbar>
       </AppBar>
 
-      {/* Drawer Móvel de Navegação Pública */}
-      <Drawer
-        anchor="right"
-        open={mobileNavOpen}
-        onClose={() => setMobileNavOpen(false)}
-        ModalProps={{ keepMounted: true }}
-        sx={{
-          display: { xs: 'block', md: 'none' },
-          '& .MuiDrawer-paper': { width: 260, p: 2, boxSizing: 'border-box' },
-        }}
-      >
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.2, pb: 2, mb: 1.5, borderBottom: '1px solid #f0e7e0' }}>
-          <Box
-            component="img"
-            src="/images/logo/mi-cakes-logo.png"
-            alt="Mi Cakes"
-            sx={{ height: 38, maxWidth: 210, objectFit: 'contain' }}
-          />
-        </Box>
-        <List sx={{ pt: 0 }}>
-          {publicLinks.map((item) => {
-            const isActive = location.pathname === item.path;
-            return (
-              <ListItemButton
-                key={item.path}
-                component={NavLink}
-                to={item.path}
-                onClick={() => setMobileNavOpen(false)}
-                sx={{
-                  borderRadius: 2,
-                  mb: 0.5,
-                  bgcolor: isActive ? '#fbe9ef' : 'transparent',
-                  color: isActive ? 'primary.dark' : 'text.primary',
-                }}
-              >
-                <ListItemText
-                  primary={item.label}
-                  primaryTypographyProps={{ fontWeight: isActive ? 700 : 500 }}
-                />
-              </ListItemButton>
-            );
-          })}
-        </List>
-        {!sessao && (
-          <Box sx={{ mt: 'auto', pt: 2, borderTop: '1px solid #f0e7e0' }}>
-            <Button
-              component={Link}
-              to="/login"
-              state={{ from: location }}
-              onClick={() => setMobileNavOpen(false)}
-              fullWidth
-              variant="contained"
-              sx={{ mb: 1 }}
-            >
-              Entrar
-            </Button>
-            <Button
-              component={Link}
-              to="/cadastro"
-              onClick={() => setMobileNavOpen(false)}
-              fullWidth
-              variant="outlined"
-            >
-              Criar conta
-            </Button>
+      {!mobileMenuOpensSidebar && (
+        <Drawer
+          anchor="left"
+          open={mobileNavOpen}
+          onClose={() => setMobileNavOpen(false)}
+          ModalProps={{ keepMounted: true }}
+          sx={{
+            display: { xs: 'block', md: 'none' },
+            '& .MuiDrawer-paper': {
+              width: 260,
+              p: 2,
+              boxSizing: 'border-box',
+              display: 'flex',
+              flexDirection: 'column',
+              overflowY: 'hidden',
+            },
+          }}
+        >
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.3, px: 1.3, py: 1.5, mb: 1.5, borderBottom: '1px solid #f0e7e0', flexShrink: 0 }}>
+            <Box
+              component="img"
+              src="/images/logo/mi-cakes-icon.png"
+              alt="Mi Cakes"
+              sx={{ width: 42, height: 42, objectFit: 'contain' }}
+            />
+            <Box>
+              <Typography fontWeight={800} letterSpacing="-0.03em">Mi Cakes</Typography>
+              <Typography variant="caption" color="text.secondary">Gestão de confeitaria</Typography>
+            </Box>
           </Box>
-        )}
-      </Drawer>
+          <Typography
+            variant="overline"
+            color="text.secondary"
+            sx={{ px: 1.5, fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'none' }}
+          >
+            Páginas Públicas
+          </Typography>
+          <List sx={{ pt: 0, flex: 1, minHeight: 0, overflowY: 'auto' }}>
+            <PublicNavigationItems onNavigate={() => setMobileNavOpen(false)} />
+          </List>
+          {sessao ? (
+            <Box sx={{ pt: 1.5, borderTop: '1px solid #f0e7e0', flexShrink: 0 }}>
+              <Button
+                component={Link}
+                to="/perfil"
+                onClick={() => setMobileNavOpen(false)}
+                startIcon={<AccountCircleOutlinedIcon />}
+                fullWidth
+                sx={{ mb: 1 }}
+              >
+                Meu Perfil
+              </Button>
+              <Button
+                onClick={() => void handleLogout()}
+                startIcon={<LogoutOutlinedIcon />}
+                fullWidth
+                color="error"
+                variant="outlined"
+              >
+                Sair
+              </Button>
+            </Box>
+          ) : (
+            <Box sx={{ pt: 1.5, borderTop: '1px solid #f0e7e0', flexShrink: 0 }}>
+              <Button
+                component={Link}
+                to="/login"
+                state={{ from: location }}
+                onClick={() => setMobileNavOpen(false)}
+                startIcon={<KeyOutlinedIcon />}
+                fullWidth
+                variant="contained"
+              >
+                Entrar
+              </Button>
+            </Box>
+          )}
+        </Drawer>
+      )}
 
       {/* Notificação amigável para busca */}
       <Snackbar

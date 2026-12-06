@@ -13,22 +13,26 @@ import {
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import RemoveRoundedIcon from '@mui/icons-material/RemoveRounded';
 import type { Insumo } from '../../types/insumo';
-import type { CompraFormData } from '../../types/compra';
-import { todayAsInputValue } from '../../utils/format';
+import type { Compra, CompraFormData } from '../../types/compra';
+import { formatCurrency, formatDate, todayAsInputValue } from '../../utils/format';
 
 interface CompraFormProps {
   insumos: Insumo[];
+  ultimaCompra?: Compra | null;
   initialInsumoId?: string;
   loading: boolean;
   saving: boolean;
+  onInsumoChange: (insumoId: string) => void;
   onSubmit: (data: CompraFormData) => Promise<boolean>;
 }
 
 export function CompraForm({
   insumos,
+  ultimaCompra,
   initialInsumoId = '',
   loading,
   saving,
+  onInsumoChange,
   onSubmit,
 }: CompraFormProps) {
   const [insumoId, setInsumoId] = useState('');
@@ -48,9 +52,10 @@ export function CompraForm({
       insumos.some((insumo) => insumo.ativo && String(insumo.id) === initialInsumoId)
     ) {
       setInsumoId(initialInsumoId);
+      onInsumoChange(initialInsumoId);
       initialSelectionApplied.current = true;
     }
-  }, [initialInsumoId, insumoId, insumos]);
+  }, [initialInsumoId, insumoId, insumos, onInsumoChange]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -64,6 +69,7 @@ export function CompraForm({
     if (saved) {
       initialSelectionApplied.current = true;
       setInsumoId('');
+      onInsumoChange('');
       setDataCompra(todayAsInputValue());
       setQuantidade('');
       setValorTotal('');
@@ -79,16 +85,39 @@ export function CompraForm({
             Cadastre ou reative um insumo antes de registrar uma compra.
           </Alert>
         )}
+        {insumoId && ultimaCompra !== undefined && (
+          ultimaCompra ? (
+            <Alert severity="success">
+              <Typography variant="body2">
+                📌 <strong>Última compra:</strong> {formatDate(ultimaCompra.dataCompra)} — Quantidade:{' '}
+                {new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 4 }).format(ultimaCompra.quantidade)}{' '}
+                {ultimaCompra.unidadeMedida} — <strong>{formatCurrency(ultimaCompra.valorTotal)}</strong>{' '}
+                (valor total)
+              </Typography>
+            </Alert>
+          ) : (
+            <Alert
+              severity="info"
+              icon={false}
+              sx={{ bgcolor: '#f5f5f5', color: 'text.secondary' }}
+            >
+              ℹ️ Nenhum registro de compra anterior para este insumo
+            </Alert>
+          )
+        )}
         <TextField
           select
           label="Insumo"
           value={insumoId}
-          onChange={(event) => setInsumoId(event.target.value)}
+          onChange={(event) => {
+            setInsumoId(event.target.value);
+            onInsumoChange(event.target.value);
+          }}
           required
           disabled={loading || activeInsumos.length === 0}
           fullWidth
         >
-          <MenuItem value="" disabled>
+          <MenuItem value="">
             Insumo*
           </MenuItem>
           {activeInsumos.map((insumo) => (
