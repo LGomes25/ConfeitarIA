@@ -312,11 +312,22 @@ public sealed class Fase4Service : IComponentesService, IReceitasCompletasServic
         return products.Select(ToProductDto).ToList();
     }
 
-    public async Task<IReadOnlyList<ProdutoPublicoDto>> ListarPublicosAsync(CancellationToken ct) =>
-        await _db.Produtos.AsNoTracking().Where(x => x.Ativo && x.ApresentarAoPublico).OrderBy(x => x.NomePublico)
+    public async Task<IReadOnlyList<ProdutoPublicoDto>> ListarPublicosAsync(string? categoria, CancellationToken ct)
+    {
+        var query = _db.Produtos.AsNoTracking().Where(x => x.Ativo && x.ApresentarAoPublico);
+
+        if (!string.IsNullOrWhiteSpace(categoria))
+        {
+            var categoriaNormalizada = categoria.Trim().ToLowerInvariant();
+            query = query.Where(x => x.TipoProduto != null &&
+                x.TipoProduto.ToLower() == categoriaNormalizada);
+        }
+
+        return await query.OrderBy(x => x.NomePublico)
             .Select(x => new ProdutoPublicoDto(x.NomePublico, x.DescricaoPublica, x.IngredientesPrincipais,
                 x.SemLactose, x.SemGluten, x.Vegano, x.EspecificacoesAdicionais, x.TipoProduto))
             .ToListAsync(ct);
+    }
 
 
     public async Task<ProdutoDto?> ObterProdutoAsync(int id, CancellationToken ct)

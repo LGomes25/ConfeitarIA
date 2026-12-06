@@ -264,7 +264,7 @@ export function AppLayout({ children, mostrarBarraLateral }: AppLayoutProps) {
         <Box
           sx={{
             //maxWidth: exibirBarraLateral ? 1600 : 1500,
-            maxWidth: '1600px',
+            maxWidth: '1300px',
             width: exibirBarraLateral ? '90%' : '100%',
             mx: 'auto',
             p: { xs: 2, sm: 3, lg: 4 },

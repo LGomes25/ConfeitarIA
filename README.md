@@ -192,6 +192,9 @@ npm run build
 - Custo detalhado por insumo, análise Pareto 80/20, preço sugerido e alerta de variação de custo
 - Relatório de custos e preços somente para produtos vinculados a receitas, para `Admin` e `Manager`
 - Vitrine pública carregada da API, sem exposição de custos ou preços internos
+- Produtos públicos organizados em seis categorias nas rotas `/produtos/bolos`, `/produtos/sobremesas`, `/produtos/docinhos-festas`, `/produtos/bolos-decorados`, `/produtos/massas-salgadas` e `/produtos/edicao-limitada`
+- O filtro público utiliza o campo `tipoProduto`; cada página de categoria consulta somente produtos ativos, com apresentação pública e categoria correspondente
+- Imagens esperadas em `frontend/public/images/categorias/`: `bolos.jpg`, `sobremesas.jpg`, `docinhos-festas.jpg`, `bolos-decorados.jpg`, `massas-salgadas.jpg` e `edicao-limitada.jpg`
 - Orçamentos de bolos decorados permanecem fora do escopo atual
 
 ---
