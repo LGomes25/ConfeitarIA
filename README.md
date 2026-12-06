@@ -152,6 +152,11 @@ npm run build
 - Busca reutilizável por nome nas listas de Insumos, Componentes, Receitas Completas, Produtos e Custos e Preços; filtra em tempo real sem diferenciar maiúsculas/minúsculas e funciona em conjunto com os demais filtros
 - Campo de busca responsivo, com largura ampliada em desktop e largura total em telas menores; contagens acompanham os resultados e uma mensagem amigável é exibida quando não há correspondências
 - Layout e navegação: rodapé posicionado no fundo da janela em páginas curtas e após o conteúdo em páginas longas, usando Flexbox no layout global
+- Navegação mobile: busca do cabeçalho oculta abaixo de 768 px; menu público para visitantes e menu administrativo com Meu Perfil e Sair sempre acessível para usuários autenticados
+- Navegação responsiva: menu público e logado compartilham ícones, tipografia e estrutura; o menu logado inclui a seção “Páginas Públicas” com acesso a Início, Produtos, Quem Somos e Contato
+- Menu mobile público abre pela esquerda; marca fica ao lado do hambúrguer e a ação alinhada à direita; botão Sair fixo no rodapé do menu, com títulos, ícones e separadores padronizados
+- Ação do cabeçalho mantém Entrar para visitantes; Sair aparece no cabeçalho apenas em telas pequenas, enquanto em telas grandes permanece no menu do usuário
+- Cabeçalho e menu responsivos atualizados sem alterar largura, estrutura ou dimensionamento do conteúdo das telas internas
 - Cadastro, edição, inativação e reativação de insumos
 - Registro de compras de insumos ativos; o valor unitário é calculado pela API
 - Na tela de Registrar Compra, a última compra aparece ao selecionar o insumo, com o valor total em destaque

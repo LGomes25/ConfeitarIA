@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   Box,
+  Button,
+  Divider,
   Drawer,
   List,
   ListItemButton,
@@ -16,11 +18,12 @@ import AdminPanelSettingsOutlinedIcon from '@mui/icons-material/AdminPanelSettin
 import AccountCircleOutlinedIcon from '@mui/icons-material/AccountCircleOutlined';
 import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined';
 import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined';
-import SellOutlinedIcon from '@mui/icons-material/SellOutlined';
 import AssessmentOutlinedIcon from '@mui/icons-material/AssessmentOutlined';
+import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined';
 import { useAuth } from '../../context/AuthContext';
 import { Header } from './Header';
 import { RodapePublico } from './RodapePublico';
+import { PublicNavigationItems } from './PublicNavigationItems';
 
 const drawerWidth = 250;
 const navigationItems = [
@@ -28,7 +31,15 @@ const navigationItems = [
   { label: 'Compras', path: '/compras', icon: <ReceiptLongOutlinedIcon /> },
 ];
 
-function NavigationContent({ onNavigate, items }: { onNavigate?: () => void; items: typeof navigationItems }) {
+function NavigationContent({
+  onNavigate,
+  items,
+  showPromo = true,
+}: {
+  onNavigate?: () => void;
+  items: typeof navigationItems;
+  showPromo?: boolean;
+}) {
   return (
     <Box sx={{ px: 2, py: 2 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.3, px: 1.3, py: 1.5, mb: 2.5 }}>
@@ -75,22 +86,24 @@ function NavigationContent({ onNavigate, items }: { onNavigate?: () => void; ite
           </ListItemButton>
         ))}
       </List>
-      <Box
-        sx={{
-          mt: 4,
-          p: 2,
-          borderRadius: 3,
-          bgcolor: '#fff5ef',
-          border: '1px solid #f6e8df',
-        }}
-      >
-        <Typography fontWeight={700} fontSize={13}>
-          Um toque mais doce 🍰
-        </Typography>
-        <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5, lineHeight: 1.5 }}>
-          Acompanhe seus custos para cuidar de cada receita.
-        </Typography>
-      </Box>
+      {showPromo && (
+        <Box
+          sx={{
+            mt: 4,
+            p: 2,
+            borderRadius: 3,
+            bgcolor: '#fff5ef',
+            border: '1px solid #f6e8df',
+          }}
+        >
+          <Typography fontWeight={700} fontSize={13}>
+            Um toque mais doce 🍰
+          </Typography>
+          <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5, lineHeight: 1.5 }}>
+            Acompanhe seus custos para cuidar de cada receita.
+          </Typography>
+        </Box>
+      )}
     </Box>
   );
 }
@@ -102,7 +115,8 @@ export interface AppLayoutProps {
 
 export function AppLayout({ children, mostrarBarraLateral }: AppLayoutProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { sessao } = useAuth();
+  const { sessao, sair } = useAuth();
+  const navigate = useNavigate();
 
   // Perfis autorizados a visualizar a barra lateral: Admin, Manager e Team
   const temPerfilBarraLateral = sessao?.usuario.perfis.some((role) => {
@@ -142,18 +156,23 @@ export function AppLayout({ children, mostrarBarraLateral }: AppLayoutProps) {
       { label: 'Receitas', path: '/receitas/completas', icon: <MenuBookOutlinedIcon /> },
     ] : []),
     ...(canAccessProducts ? [
-      { label: 'Produtos', path: '/admin/produtos', icon: <SellOutlinedIcon /> },
+      { label: 'Produtos', path: '/admin/produtos', icon: <Inventory2OutlinedIcon /> },
     ] : []),
     ...(canAccessReports ? [
       { label: 'Custos e preços', path: '/relatorios/custos-e-precos', icon: <AssessmentOutlinedIcon /> },
     ] : []),
-    { label: 'Meu perfil', path: '/perfil', icon: <AccountCircleOutlinedIcon /> },
     ...(isAdmin
       ? [{ label: 'Usuários', path: '/admin/usuarios', icon: <AdminPanelSettingsOutlinedIcon /> }]
       : []),
+    { label: 'Meu perfil', path: '/perfil', icon: <AccountCircleOutlinedIcon /> },
   ];
 
   const closeMobile = () => setMobileOpen(false);
+  const handleLogout = async () => {
+    closeMobile();
+    await sair();
+    navigate('/');
+  };
 
   return (
     <Box sx={{ display: 'flex', minHeight: '100vh', bgcolor: 'background.default' }}>
@@ -174,10 +193,42 @@ export function AppLayout({ children, mostrarBarraLateral }: AppLayoutProps) {
             ModalProps={{ keepMounted: true }}
             sx={{
               display: { xs: 'block', md: 'none' },
-              '& .MuiDrawer-paper': { width: drawerWidth, boxSizing: 'border-box' },
+              '& .MuiDrawer-paper': {
+                width: drawerWidth,
+                boxSizing: 'border-box',
+                display: 'flex',
+                flexDirection: 'column',
+                overflow: 'hidden',
+              },
             }}
           >
-            <NavigationContent onNavigate={closeMobile} items={items} />
+            <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+              <NavigationContent onNavigate={closeMobile} items={items} showPromo={false} />
+              <Divider sx={{ mx: 2, mb: 1.5, borderColor: '#f0e7e0' }} />
+              <Box sx={{ px: 2, pb: 2 }}>
+                <Typography
+                  variant="overline"
+                  color="text.secondary"
+                  sx={{ px: 1.5, fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'none' }}
+                >
+                  Páginas Públicas
+                </Typography>
+                <List sx={{ mt: 0.7 }}>
+                  <PublicNavigationItems onNavigate={closeMobile} />
+                </List>
+              </Box>
+            </Box>
+            <Box sx={{ p: 2, pt: 1.5, borderTop: '1px solid #f0e7e0', flexShrink: 0 }}>
+              <Button
+                onClick={() => void handleLogout()}
+                startIcon={<LogoutOutlinedIcon />}
+                fullWidth
+                color="error"
+                variant="outlined"
+              >
+                Sair
+              </Button>
+            </Box>
           </Drawer>
           <Drawer
             variant="permanent"
@@ -212,7 +263,9 @@ export function AppLayout({ children, mostrarBarraLateral }: AppLayoutProps) {
         <Toolbar sx={{ minHeight: '68px !important' }} />
         <Box
           sx={{
-            maxWidth: exibirBarraLateral ? 1440 : 1200,
+            //maxWidth: exibirBarraLateral ? 1600 : 1500,
+            maxWidth: '1600px',
+            width: exibirBarraLateral ? '90%' : '100%',
             mx: 'auto',
             p: { xs: 2, sm: 3, lg: 4 },
             flexGrow: 1,
