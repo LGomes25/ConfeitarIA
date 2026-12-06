@@ -96,8 +96,19 @@ export function ProdutoForm({
   const [especificacoesAdicionais, setEspecificacoesAdicionais] = useState(
     initialValue?.especificacoesAdicionais ?? initialValue?.especificacaoExtra ?? '',
   );
-  const [apresentarAoPublico, setApresentarAoPublico] = useState(initialValue?.apresentarAoPublico ?? false);
+  const [apresentarAoPublico, setApresentarAoPublico] = useState(
+    (initialValue?.apresentarAoPublico ?? false) &&
+      TIPOS_PRODUTO.some((tipo) => tipo.value === initialValue?.tipoProduto),
+  );
   const [ativo, setAtivo] = useState(initialValue?.ativo ?? true);
+  const temTipoProdutoValido = TIPOS_PRODUTO.some((tipo) => tipo.value === tipoProduto);
+
+  const handleTipoProdutoChange = (novoTipo: string) => {
+    if (novoTipo !== tipoProduto) {
+      setApresentarAoPublico(false);
+    }
+    setTipoProduto(novoTipo);
+  };
 
   // Características Especiais
   const [semLactose, setSemLactose] = useState(initialValue?.semLactose ?? false);
@@ -396,7 +407,7 @@ export function ProdutoForm({
       tipoProduto: tipoProduto.trim(),
       especificacoesAdicionais: especificacoesAdicionais.trim(),
       especificacaoExtra: especificacoesAdicionais.trim(),
-      apresentarAoPublico,
+      apresentarAoPublico: temTipoProdutoValido && apresentarAoPublico,
       ativo,
       semLactose,
       semGluten,
@@ -454,7 +465,7 @@ export function ProdutoForm({
         select
         label="Tipo de produto"
         value={tipoProduto}
-        onChange={(event) => setTipoProduto(event.target.value)}
+        onChange={(event) => handleTipoProdutoChange(event.target.value)}
       >
         <MenuItem value="">— (não definido)</MenuItem>
         {TIPOS_PRODUTO.map((t) => (
@@ -479,9 +490,14 @@ export function ProdutoForm({
           select
           fullWidth
           label="Apresentar ao público"
-          value={apresentarAoPublico ? 'sim' : 'nao'}
+          value={temTipoProdutoValido && apresentarAoPublico ? 'sim' : 'nao'}
+          disabled={!temTipoProdutoValido}
           onChange={(event) => setApresentarAoPublico(event.target.value === 'sim')}
-          helperText="Se 'Sim', será exibido na vitrine pública do site."
+          helperText={
+            temTipoProdutoValido
+              ? "Se 'Sim', será exibido na vitrine pública do site."
+              : 'Selecione um tipo de produto primeiro para publicar'
+          }
         >
           <MenuItem value="nao">Não</MenuItem>
           <MenuItem value="sim">Sim</MenuItem>

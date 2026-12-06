@@ -1,5 +1,19 @@
 export const categoriasProdutos = [
   {
+    slug: 'bolos-decorados',
+    titulo: 'Bolos Decorados',
+    categoria: 'bolos-decorados',
+    imagem: '/images/categorias/bolos-decorados.jpg',
+    descricao: 'Verdadeiras obras de arte comestíveis. Bolos personalizados com muito detalhe e amor, criados especialmente para contar a sua história em cada evento. 🎨🎂',
+  },
+  {
+    slug: 'docinhos-festas',
+    titulo: 'Docinhos de Festas',
+    categoria: 'docinhos-festa',
+    imagem: '/images/categorias/docinhos-festas.jpg',
+    descricao: 'Pequenas delícias que fazem toda a diferença na sua comemoração. Docinhos variados, feitos à mão, para deixar sua festa ainda mais bonita e saborosa. 🎉',
+  },
+  {
     slug: 'bolos',
     titulo: 'Bolos',
     categoria: 'bolos',
@@ -12,20 +26,6 @@ export const categoriasProdutos = [
     categoria: 'sobremesas',
     imagem: '/images/categorias/sobremesas.jpg',
     descricao: 'Doces que trazem conforto e sabor em cada colherada. Nossas sobremesas são preparadas com receitas cuidadosamente elaboradas para adoçar seus melhores momentos. 🍮',
-  },
-  {
-    slug: 'docinhos-festas',
-    titulo: 'Docinhos de Festas',
-    categoria: 'docinhos-festa',
-    imagem: '/images/categorias/docinhos-festas.jpg',
-    descricao: 'Pequenas delícias que fazem toda a diferença na sua comemoração. Docinhos variados, feitos à mão, para deixar sua festa ainda mais bonita e saborosa. 🎉',
-  },
-  {
-    slug: 'bolos-decorados',
-    titulo: 'Bolos Decorados',
-    categoria: 'bolos-decorados',
-    imagem: '/images/categorias/bolos-decorados.jpg',
-    descricao: 'Verdadeiras obras de arte comestíveis. Bolos personalizados com muito detalhe e amor, criados especialmente para contar a sua história em cada evento. 🎨🎂',
   },
   {
     slug: 'massas-salgadas',

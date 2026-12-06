@@ -34,7 +34,21 @@ export function Login() {
   return (
     <>
       <Header />
-      <Container maxWidth="sm" sx={{ py: { xs: 4, sm: 8 } }}>
+      <Container
+        maxWidth="sm"
+        sx={{
+          mt: { xs: '80px', sm: '100px', md: '120px' },
+          mb: { xs: '40px', sm: '60px', md: '80px' },
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          minHeight: {
+            xs: 'calc(100vh - 120px)',
+            sm: 'calc(100vh - 160px)',
+            md: 'calc(100vh - 200px)',
+          },
+        }}
+      >
         <Paper component="form" onSubmit={submit} sx={{ p: { xs: 3, sm: 5 } }}>
           <Typography variant="h2" sx={{ mb: 1 }}>Que bom ter você de volta!</Typography>
           <Typography color="text.secondary" sx={{ mb: 3 }}>Entre com seu email ou telefone cadastrado.</Typography>

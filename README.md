@@ -170,6 +170,7 @@ npm run build
 - Access/refresh tokens mantidos somente em memória no navegador
 - Cadastro e gestão de componentes e receitas completas para `Admin`, `Manager` e `Team`
 - Cadastro e montagem de produtos, itens extras e precificação para `Admin` e `Manager`
+- Formulário de produto impede publicação sem tipo válido; a vitrine pública organiza categorias em ordem personalizada e a página de login usa espaçamento responsivo
 - Componentes reutilizáveis dentro de receitas completas, com insumos detalhados no custo
 - Produto criado automaticamente para cada receita completa; dados públicos editáveis sem cadastro manual
 - Ingredientes principais gerados por seleção, marcadores alimentares e controle de exibição pública (desativado por padrão)
