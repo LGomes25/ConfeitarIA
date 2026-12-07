@@ -1,17 +1,15 @@
-import { useState, type FormEvent } from 'react';
 import {
-  Alert,
   Box,
   Button,
   Grid,
   Paper,
-  Snackbar,
   Stack,
   TextField,
   Typography,
 } from '@mui/material';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import EmailOutlinedIcon from '@mui/icons-material/EmailOutlined';
+import InstagramIcon from '@mui/icons-material/Instagram';
 import PhoneOutlinedIcon from '@mui/icons-material/PhoneOutlined';
 import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
 import SendRoundedIcon from '@mui/icons-material/SendRounded';
@@ -20,21 +18,6 @@ import { PageHeader } from '../common/PageHeader';
 import { AvisoConstrucao } from '../common/AvisoConstrucao';
 
 export function PaginaContato() {
-  const [nome, setNome] = useState('');
-  const [contato, setContato] = useState('');
-  const [mensagem, setMensagem] = useState('');
-  const [enviado, setEnviado] = useState(false);
-
-  const handleSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    if (nome.trim() && mensagem.trim()) {
-      setEnviado(true);
-      setNome('');
-      setContato('');
-      setMensagem('');
-    }
-  };
-
   return (
     <AppLayout>
       <PageHeader
@@ -154,6 +137,37 @@ export function PaginaContato() {
                     width: 44,
                     height: 44,
                     borderRadius: 2.5,
+                    bgcolor: '#fbe5ed',
+                    color: 'primary.dark',
+                    display: 'grid',
+                    placeItems: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <InstagramIcon />
+                </Box>
+                <Box>
+                  <Typography variant="caption" color="text.secondary" display="block">
+                    INSTAGRAM
+                  </Typography>
+                  <Typography
+                    component="a"
+                    href="https://www.instagram.com/micakesconfeitariaartesanal?r=nametag"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    sx={{ color: 'primary.dark', fontWeight: 600, textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}
+                  >
+                    @micakesconfeitariaartesanal
+                  </Typography>
+                </Box>
+              </Box>
+
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                <Box
+                  sx={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: 2.5,
                     bgcolor: '#f5f0e6',
                     color: 'secondary.dark',
                     display: 'grid',
@@ -181,7 +195,6 @@ export function PaginaContato() {
           <Paper
             elevation={1}
             component="form"
-            onSubmit={handleSubmit}
             sx={{ p: { xs: 3, sm: 4 }, borderRadius: 3, border: '1px solid #f0e7e0' }}
           >
             <Typography variant="h2" sx={{ fontSize: 20, mb: 1 }}>
@@ -195,55 +208,45 @@ export function PaginaContato() {
               <TextField
                 fullWidth
                 required
+                disabled
                 label="Seu Nome"
                 placeholder="Como podemos te chamar?"
-                value={nome}
-                onChange={(e) => setNome(e.target.value)}
               />
 
               <TextField
                 fullWidth
+                disabled
                 label="Email ou WhatsApp"
                 placeholder="Para respondermos sua mensagem"
-                value={contato}
-                onChange={(e) => setContato(e.target.value)}
               />
 
               <TextField
                 fullWidth
                 required
+                disabled
                 multiline
                 rows={4}
                 label="Mensagem"
                 placeholder="Escreva sua dúvida, sugestão ou pedido..."
-                value={mensagem}
-                onChange={(e) => setMensagem(e.target.value)}
               />
 
               <Button
                 type="submit"
                 variant="contained"
                 size="large"
+                disabled
                 startIcon={<SendRoundedIcon />}
                 sx={{ alignSelf: 'flex-start', px: 3.5, mt: 1 }}
               >
                 Enviar mensagem
               </Button>
+              <Typography variant="body2" color="text.secondary" role="note">
+                📌 Formulário em desenvolvimento. Por favor, utilize nossos canais diretos acima!
+              </Typography>
             </Stack>
           </Paper>
         </Grid>
       </Grid>
-
-      <Snackbar
-        open={enviado}
-        autoHideDuration={4000}
-        onClose={() => setEnviado(false)}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-      >
-        <Alert severity="success" onClose={() => setEnviado(false)} sx={{ width: '100%', borderRadius: 2 }}>
-          Mensagem recebida com sucesso! Retornaremos em breve.
-        </Alert>
-      </Snackbar>
     </AppLayout>
   );
 }

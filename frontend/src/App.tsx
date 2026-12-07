@@ -94,6 +94,7 @@ function App() {
     <Routes>
       {/* Páginas públicas — SEM proteção e SEM barra lateral */}
       <Route path="/" element={<PaginaInicial />} />
+      <Route path="/inicio" element={<PaginaInicial />} />
       <Route path="/produtos" element={<PaginaProdutos />} />
       <Route path="/produtos/:slug" element={<PaginaProdutosCategoria />} />
       <Route path="/quem-somos" element={<PaginaQuemSomos />} />

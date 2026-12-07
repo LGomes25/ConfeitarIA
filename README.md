@@ -171,6 +171,8 @@ npm run build
 - Cadastro e gestão de componentes e receitas completas para `Admin`, `Manager` e `Team`
 - Cadastro e montagem de produtos, itens extras e precificação para `Admin` e `Manager`
 - Formulário de produto impede publicação sem tipo válido; a vitrine pública organiza categorias em ordem personalizada e a página de login usa espaçamento responsivo
+- Página inicial conta com carrossel automático (intervalo de 5,5 segundos, pausado ao passar o mouse) e manual de apresentação e categorias; os cards de categoria exibem imagem em tela cheia com texto sobreposto e, no desktop, o carrossel é centralizado com cards quadrados de 562,5 px; Contato inclui Instagram e mantém o formulário desabilitado enquanto está em desenvolvimento
+- A página inicial com carrossel está disponível em `/` e `/inicio`
 - Componentes reutilizáveis dentro de receitas completas, com insumos detalhados no custo
 - Produto criado automaticamente para cada receita completa; dados públicos editáveis sem cadastro manual
 - Ingredientes principais gerados por seleção, marcadores alimentares e controle de exibição pública (desativado por padrão)
