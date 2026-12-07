@@ -70,7 +70,7 @@ O Mi Cakes é uma aplicação de gestão interna desenvolvida para substituir o 
 > - **Visitante (deslogado):** Acesso às páginas institucionais e à vitrine pública.
 >
 > A Fase 4 adiciona cadastro e gestão de Componentes e Receitas para `Admin`, `Manager` e `Team`; cadastro de Produtos, Precificação e Relatório de Custos para `Admin` e `Manager`; e vitrine pública para todos. Clientes e visitantes veem somente nome, descrição, características especiais e ingredientes principais na vitrine.
-> 
+>
 > **Ajustes de UX da Fase 4 aplicados:**
 > - Custo total em tempo real nas telas de cadastro e edição de Componentes e Receitas;
 > - Listagem de produtos com botão "+ Novo Produto", coluna "Origem", coluna "Tipo", cabeçalho de ações centralizado e filtros inteligentes (Status, Origem, Tipo e Alerta de Custo);
@@ -213,7 +213,7 @@ npm run build
 A string de conexão padrão encontra-se em `backend/ConfeitarIA.API/appsettings.Development.json`:
 ```json
 "ConnectionStrings": {
-  "DefaultConnection": "Host=localhost;Port=5432;Database=confeitaria_dev;Username=postgres;Password=postgres"
+  "DefaultConnection": "Host=localhost;Port=5432;Database=confeitaria_dev;Username=xxxxxx;Password=xxxxx"
 }
 ```
 
