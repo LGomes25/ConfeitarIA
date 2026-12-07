@@ -15,6 +15,7 @@ import { PaginaInicial } from './components/publico/PaginaInicial';
 import { PaginaProdutos } from './components/publico/PaginaProdutos';
 import { PaginaQuemSomos } from './components/publico/PaginaQuemSomos';
 import { PaginaContato } from './components/publico/PaginaContato';
+import { PaginaProdutosCategoria } from './components/publico/PaginaProdutosCategoria';
 
 const ComprasPage = lazy(async () => {
   const module = await import('./pages/ComprasPage');
@@ -93,7 +94,9 @@ function App() {
     <Routes>
       {/* Páginas públicas — SEM proteção e SEM barra lateral */}
       <Route path="/" element={<PaginaInicial />} />
+      <Route path="/inicio" element={<PaginaInicial />} />
       <Route path="/produtos" element={<PaginaProdutos />} />
+      <Route path="/produtos/:slug" element={<PaginaProdutosCategoria />} />
       <Route path="/quem-somos" element={<PaginaQuemSomos />} />
       <Route path="/contato" element={<PaginaContato />} />
       <Route path="/login" element={<Login />} />

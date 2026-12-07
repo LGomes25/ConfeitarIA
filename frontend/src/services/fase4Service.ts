@@ -45,8 +45,10 @@ export const fase4Service = {
     const response = await api.get<Produto[]>('/produtos', { params });
     return response.data;
   },
-  async listarProdutosAtivos(): Promise<ProdutoPublico[]> {
-    const response = await api.get<ProdutoPublico[]>('/produtos/ativos');
+  async listarProdutosAtivos(categoria?: string): Promise<ProdutoPublico[]> {
+    const response = await api.get<ProdutoPublico[]>('/produtos/ativos', {
+      params: categoria ? { categoria } : undefined,
+    });
     return response.data;
   },
   async obterProduto(id: number): Promise<Produto> {

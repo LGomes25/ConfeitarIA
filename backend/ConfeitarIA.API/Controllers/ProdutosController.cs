@@ -28,7 +28,9 @@ public sealed class ProdutosController(IProdutosService service) : ControllerBas
     [HttpGet("ativos")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(IReadOnlyList<ProdutoPublicoDto>), StatusCodes.Status200OK)]
-    public Task<IReadOnlyList<ProdutoPublicoDto>> ListarPublicos(CancellationToken ct) => service.ListarPublicosAsync(ct);
+    public Task<IReadOnlyList<ProdutoPublicoDto>> ListarPublicos(
+        [FromQuery] string? categoria,
+        CancellationToken ct) => service.ListarPublicosAsync(categoria, ct);
 
     /// <summary>Obtém os detalhes internos do produto.</summary>
     [HttpGet("{id:int}")]
