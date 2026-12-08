@@ -21,6 +21,7 @@ import type { Componente, ComponenteFormData } from '../../types/componente.type
 import type { ReceitaCompleta, ReceitaCompletaFormData } from '../../types/receitaCompleta.types';
 import type { Insumo } from '../../types/insumo';
 import { formatCurrency } from '../../utils/format';
+import { BotaoGerarPDF } from '../../components/pdf/BotaoGerarPDF';
 
 const config = {
   componente: {
@@ -411,6 +412,12 @@ export function ComponenteDetalhePage() {
             <Button variant="outlined" startIcon={<ArrowBackRoundedIcon />} onClick={() => navigate('/receitas/componentes')}>
               Voltar
             </Button>
+            <BotaoGerarPDF
+              tipo="componente"
+              dados={componente}
+              nomeArquivo={componente.nome}
+              label="📄 Imprimir Ficha"
+            />
             <Button
               component={Link}
               to={`/receitas/componentes/${componente.id}/editar`}
@@ -497,6 +504,12 @@ export function ReceitaCompletaDetalhePage() {
             <Button variant="outlined" startIcon={<ArrowBackRoundedIcon />} onClick={() => navigate('/receitas/completas')}>
               Voltar
             </Button>
+            <BotaoGerarPDF
+              tipo="receita"
+              dados={receita}
+              nomeArquivo={receita.nome}
+              label="📄 Imprimir Ficha"
+            />
             <Button
               component={Link}
               to={`/receitas/completas/${receita.id}/editar`}
