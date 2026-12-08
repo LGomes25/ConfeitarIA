@@ -59,7 +59,7 @@ O Mi Cakes é uma aplicação de gestão interna desenvolvida para substituir o 
 | **Fase 3** | Implementada | Navegação pública, vitrine e estrutura de apresentação |
 | **Fase 4** | **Concluída** | Componentes, receitas, produtos, precificação automática, alertas de variação e vitrine pública |
 | **Fase 5** | **Concluída** | Personalização da marca Mi Cakes — logo, identidade visual, Quem Somos e dados de contato |
-| **Fase 6** | A definir | Pedidos, clientes e operação de vendas |
+| **Fase 6** | **Concluída** | Módulo de geração de fichas técnicas em PDF para impressão |
 | **Fase 7** | A definir | Painéis gerenciais, relatórios e integrações |
 
 > A Fase 3 adiciona navegação pública e acolhedora sem login obrigatório. A barra lateral operacional é habilitada conforme o perfil:
@@ -77,6 +77,48 @@ O Mi Cakes é uma aplicação de gestão interna desenvolvida para substituir o 
 > - Formulário unificado de criação/edição de produtos com blocos ordenados, tabela de ingredientes inteligente (travada para origem Receita e livre para Personalizado com botões de adição) e bloco completo de Itens Extras;
 > - Tela de Detalhes do Produto sem valores de custo e sem itens extras, com composição de ingredientes limpa e características especiais em destaque;
 > - Vitrine pública exibindo características especiais (Sem Lactose, Sem Glúten, Vegano e especificações).
+
+---
+
+## Fichas técnicas em PDF
+
+A biblioteca `@react-pdf/renderer` gera fichas técnicas das telas de detalhes de Componentes, Receitas Completas e Produtos.
+
+```bash
+cd frontend
+npm install @react-pdf/renderer
+```
+
+Use o componente reutilizável nas telas:
+
+```tsx
+<BotaoGerarPDF
+  tipo="componente"
+  dados={componente}
+  nomeArquivo={componente.nome}
+  label="📄 Imprimir Ficha"
+/>
+```
+
+Os tipos aceitos são `componente`, `receita` e `produto`. Os dados esperados são os objetos `Componente`, `ReceitaCompleta` ou `Produto` já utilizados pelas páginas de detalhes. O nome do arquivo aceita o nome exibido ao usuário e é convertido para o padrão `MiCakes_[Tipo]_[Nome]_[Data].pdf`.
+
+Estrutura dos documentos:
+- Componente: nome, tempo de preparo, status, insumos e modo de preparo.
+- Receita: nome, rendimento, tempo de preparo, componentes/insumos e modo de preparo.
+- Produto: nome público, origem, tipo, características especiais, ingredientes principais e composição.
+
+Os documentos ficam em `frontend/src/components/pdf/`. Cabeçalho, rodapé, estilos e tabela são definidos em `modelos/`; utilitários de formato ficam em `utils/`.
+
+O layout das fichas usa papel A4 retrato, margem superior reduzida para 14 mm e margens laterais de 15 mm. Títulos de seção possuem linha separadora suave, tabelas usam bordas reforçadas e cabeçalhos repetidos em quebras de página.
+As fichas usam títulos de seção em 14 pt, conteúdo e tabelas em 12 pt e rodapé em 9 pt. O nome do Componente/Receita e a origem do Produto recebem destaque em 14 pt e negrito.
+
+Para adicionar um novo documento:
+1. Crie o componente do modelo em `src/components/pdf/modelos/`.
+2. Reutilize `CabecalhoPadrao`, `RodapePadrao`, `EstilosGlobaisPDF` e `TabelaInsumos`.
+3. Amplie o tipo `TipoFichaPDF` e o seletor de documentos em `BotaoGerarPDF.tsx`.
+4. Integre o botão na tela de origem e passe somente os dados técnicos necessários.
+
+> **Regra obrigatória:** as fichas técnicas não incluem custos, preços, subtotais, margens ou qualquer valor monetário.
 
 ---
 

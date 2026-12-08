@@ -42,6 +42,7 @@ import { TIPOS_PRODUTO } from '../../types/produto.types';
 import type { Insumo } from '../../types/insumo';
 import type { ReceitaCompleta } from '../../types/receitaCompleta.types';
 import type { Componente } from '../../types/componente.types';
+import { BotaoGerarPDF } from '../../components/pdf/BotaoGerarPDF';
 
 export function ProdutosListaPage() {
   const { sessao } = useAuth();
@@ -616,6 +617,12 @@ export function ProdutoDetalhePage() {
             >
               Voltar
             </Button>
+            <BotaoGerarPDF
+              tipo="produto"
+              dados={produto}
+              nomeArquivo={produto.nomePublico}
+              label="📄 Imprimir Ficha"
+            />
             {podeEditar && (
               <>
                 <Button component={Link} to={`/admin/produtos/${produto.id}/editar`} variant="outlined">
