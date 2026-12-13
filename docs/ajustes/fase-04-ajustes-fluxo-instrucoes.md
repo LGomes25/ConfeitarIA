@@ -1,4 +1,4 @@
-#  Fase4-Instrucoes-Ajuste.md
+# Instruções de implementação — ajustes de fluxo da Fase 4
 
 ## Instruções de Implementação — Ajustes de Fluxo Fase 4
 
@@ -7,7 +7,7 @@
 **Data:** 12/11/2026
 
 >
-> ⚠️ **Leia primeiro:** Consulte `SDD-Fase4.md` e `Fase4-Instrucoes.md` para o contexto completo. Este documento contém **apenas as alterações e complementos necessários** — não repete o que já está definido nos arquivos originais. Nada das Fases 1, 2 e 3 será alterado.
+> ⚠️ **Leia primeiro:** Consulte [o SDD da Fase 4](../sdds/fase-04-receitas-precificacao-produtos.md) e [as instruções da Fase 4](../instrucoes/fase-04-receitas-precificacao-produtos.md) para o contexto completo. Este documento contém **apenas as alterações e complementos necessários** — não repete o que já está definido nos arquivos originais. Nada das Fases 1, 2 e 3 será alterado.
 
 ---
 

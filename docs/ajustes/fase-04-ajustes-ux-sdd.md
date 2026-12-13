@@ -3,7 +3,7 @@
 **Data:** 16/11/2026
 
 >
-> 📚 **Documentos de Referência:** Consulte sempre `SDD-Fase4.md` e `SDD-Fase4 - Ajuste e revisão.md` para o modelo de dados e regras de negócio originais. Este documento contém **apenas os ajustes de interface, fluxo e comportamento** — sem repetir informações já definidas nos documentos base.
+> 📚 **Documentos de Referência:** Consulte sempre [o SDD da Fase 4](../sdds/fase-04-receitas-precificacao-produtos.md) e [o ajuste de fluxo](fase-04-ajustes-fluxo-sdd.md) para o modelo de dados e regras de negócio originais. Este documento contém **apenas os ajustes de interface, fluxo e comportamento** — sem repetir informações já definidas nos documentos base.
 >
 >
 > ⚠️ **REGRA FUNDAMENTAL:** Nenhuma funcionalidade das Fases 1, 2 e 3 será alterada. Aplicar apenas os ajustes descritos aqui. Sempre **crie e verifique migrations** quando houver alteração de estrutura de dados. O `README.md` na raiz do projeto está atualizado e deve ser consultado para visão geral do sistema.

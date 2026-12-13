@@ -8,9 +8,9 @@
 > 📚 **Consulte antes de começar:**
 >
 >
-> - `/docs/SDD-Fase4.md` — Especificação original da Fase 4
-> - `/docs/SDD-Fase4 - Ajuste e revisão.md` — Fluxo de negócio revisado
-> - `/docs/SDD-Fase4-Ajustes de UX e Fluxo.md` — Documento de especificação
+> - [SDD da Fase 4](../sdds/fase-04-receitas-precificacao-produtos.md) — Especificação original da Fase 4
+> - [Ajuste de fluxo](fase-04-ajustes-fluxo-sdd.md) — Fluxo de negócio revisado
+> - [Ajustes de UX e fluxo](fase-04-ajustes-ux-sdd.md) — Documento de especificação
 > - `README.md` — Visão geral e estrutura do projeto
 >
 >
@@ -26,7 +26,7 @@
 dotnet ef migrations add Fase4_Ajustes_Produtos_Caracteristicas
 ```
 
-Aplicar os campos conforme SDD-Fase4-Ajustes.md, seção 4.4.
+Aplicar os campos conforme [o SDD de ajustes de UX](fase-04-ajustes-ux-sdd.md), seção 4.4.
 
 ### 1.2 Serviços e DTOs
 

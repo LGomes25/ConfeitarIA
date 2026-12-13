@@ -1,4 +1,4 @@
-# SDD-Fase4 — Ajuste e Revisão
+# SDD — Ajuste e revisão da Fase 4
 
 ## Receitas, Precificação e Produtos — Fluxo Revisado
 
@@ -7,7 +7,7 @@
 **Data:** 12/11/2026
 
 >
-> ⚠️ **IMPORTANTE:** Nada das Fases 1, 2 e 3 será alterado. Apenas ajustes pontuais na Fase 4 conforme abaixo. Leia também os arquivos originais `SDD-Fase4.md` e `Fase4-Instrucoes.md` para manter consistência total.
+> ⚠️ **IMPORTANTE:** Nada das Fases 1, 2 e 3 será alterado. Apenas ajustes pontuais na Fase 4 conforme abaixo. Leia também [o SDD da Fase 4](../sdds/fase-04-receitas-precificacao-produtos.md) e [as instruções da Fase 4](../instrucoes/fase-04-receitas-precificacao-produtos.md) para manter consistência total.
 
 ---
 

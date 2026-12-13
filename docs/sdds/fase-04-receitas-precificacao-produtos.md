@@ -1,4 +1,4 @@
-#  SDD-Fase4 — Receitas, Precificação e Produtos
+# SDD — Receitas, precificação e produtos
 
 **Projeto:** ConfeitarIA
 **Versão:** 1.1
