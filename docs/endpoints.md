@@ -1,0 +1,91 @@
+# Endpoints da API
+
+Os contratos completos e os schemas são disponíveis no Swagger da API. Esta página reúne os grupos principais para navegação rápida.
+
+## Autenticação
+
+| Método | Rota | Finalidade |
+|---|---|---|
+| `POST` | `/api/auth/cadastro` | cadastrar usuário |
+| `POST` | `/api/auth/login` | autenticar |
+| `POST` | `/api/auth/refresh` | renovar sessão |
+| `POST` | `/api/auth/logout` | encerrar sessão |
+| `POST` | `/api/auth/esqueci-senha` | solicitar recuperação |
+| `POST` | `/api/auth/redefinir-senha` | redefinir senha |
+| `POST` | `/api/auth/trocar-senha` | trocar senha autenticada |
+
+## Insumos e compras
+
+| Método | Rota | Finalidade |
+|---|---|---|
+| `GET` | `/api/insumos` | listar por status |
+| `POST` | `/api/insumos` | criar |
+| `GET` | `/api/insumos/{id}` | detalhar |
+| `PUT` | `/api/insumos/{id}` | editar |
+| `DELETE` | `/api/insumos/{id}` | inativar |
+| `PATCH` | `/api/insumos/{id}/reativar` | reativar |
+| `GET` | `/api/insumos/{id}/compras` | listar histórico |
+| `GET` | `/api/insumos/{id}/grafico-precos` | consultar série de 12 meses |
+| `POST` | `/api/compras` | registrar compra |
+| `DELETE` | `/api/compras/{id}` | remover registro individual |
+
+## Componentes e receitas
+
+| Método | Rota | Finalidade |
+|---|---|---|
+| `GET` | `/api/componentes` | listar ativos |
+| `GET` | `/api/componentes/inativos` | listar inativos |
+| `GET` | `/api/componentes/{id}` | detalhar |
+| `POST` | `/api/componentes` | criar |
+| `PUT` | `/api/componentes/{id}` | editar |
+| `PATCH` | `/api/componentes/{id}/inativar` | inativar |
+| `POST` | `/api/componentes/{id}/itens` | adicionar item |
+| `PUT` | `/api/componentes/itens/{id}` | editar item |
+| `DELETE` | `/api/componentes/itens/{id}` | remover item |
+| `GET` | `/api/receitas-completas` | listar ativos |
+| `GET` | `/api/receitas-completas/inativos` | listar inativos |
+| `GET` | `/api/receitas-completas/{id}` | detalhar |
+| `POST` | `/api/receitas-completas` | criar |
+| `PUT` | `/api/receitas-completas/{id}` | editar |
+| `PATCH` | `/api/receitas-completas/{id}/inativar` | inativar |
+| `POST` | `/api/receitas-completas/{id}/itens` | adicionar insumo |
+| `POST` | `/api/receitas-completas/{id}/componentes` | adicionar componente |
+| `PUT` | `/api/receitas-completas/itens/{id}` | editar item |
+| `DELETE` | `/api/receitas-completas/itens/{id}` | remover item |
+
+## Produtos e precificação
+
+| Método | Rota | Finalidade |
+|---|---|---|
+| `GET` | `/api/produtos` | listar produtos internos |
+| `GET` | `/api/produtos/ativos` | listar produtos ativos |
+| `GET` | `/api/produtos/{id}` | detalhar internamente |
+| `GET` | `/api/produtos/{id}/publico` | detalhar para vitrine |
+| `POST` | `/api/produtos` | criar |
+| `PUT` | `/api/produtos/{id}` | editar |
+| `PATCH` | `/api/produtos/{id}/inativar` | inativar |
+| `POST` | `/api/produtos/{id}/componentes` | adicionar componente |
+| `PUT` | `/api/produtos/componentes/{id}` | editar componente |
+| `DELETE` | `/api/produtos/componentes/{id}` | remover componente |
+| `POST` | `/api/produtos/{id}/itens-extras` | adicionar item extra |
+| `PUT` | `/api/produtos/itens-extras/{id}` | editar item extra |
+| `DELETE` | `/api/produtos/itens-extras/{id}` | remover item extra |
+| `GET` | `/api/produtos/{id}/precificacao` | consultar precificação |
+| `PUT` | `/api/produtos/{id}/precificacao` | atualizar precificação |
+| `GET` | `/api/produtos/{id}/precificacao/historico` | consultar histórico |
+| `GET` | `/api/produtos/{id}/composicao-custo` | consultar composição de custo |
+
+## Perfil, usuários e relatórios
+
+| Método | Rota | Finalidade |
+|---|---|---|
+| `GET` | `/api/meu-perfil` | consultar perfil |
+| `PUT` | `/api/meu-perfil` | atualizar perfil |
+| `POST` / `PUT` | `/api/meu-perfil/endereco-{tipo}` | criar ou atualizar endereço |
+| `GET` | `/api/usuarios` | listar usuários |
+| `PATCH` | `/api/usuarios/{id}/perfil` | alterar perfil |
+| `POST` | `/api/usuarios/{id}/senha-temporaria` | gerar senha temporária |
+| `PATCH` | `/api/usuarios/{id}/bloquear` | bloquear usuário |
+| `PATCH` | `/api/usuarios/{id}/desbloquear` | desbloquear usuário |
+| `GET` | `/api/relatorios/custos-e-precos` | consultar relatório |
+| `GET` | `/api/relatorios/custos-e-precos/exportar` | exportar relatório |
