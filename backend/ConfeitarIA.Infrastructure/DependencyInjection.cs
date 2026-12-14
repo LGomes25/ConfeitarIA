@@ -45,6 +45,7 @@ public static class DependencyInjection
         services.AddScoped<IRegistroCompraRepository, RegistroCompraRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<Fase4Service>();
+        services.AddScoped<IOrcamentoService, OrcamentoService>();
         services.AddScoped<IComponentesService>(provider => provider.GetRequiredService<Fase4Service>());
         services.AddScoped<IReceitasCompletasService>(provider => provider.GetRequiredService<Fase4Service>());
         services.AddScoped<IProdutosService>(provider => provider.GetRequiredService<Fase4Service>());

@@ -77,6 +77,26 @@ const RelatorioCustosEPrecos = lazy(async () => {
   const module = await import('./components/relatorios/RelatorioCustosEPrecos');
   return { default: module.RelatorioCustosEPrecos };
 });
+const OrcamentosListaPage = lazy(async () => {
+  const module = await import('./pages/admin/Orcamentos');
+  return { default: module.OrcamentosListaPage };
+});
+const OrcamentoFormPage = lazy(async () => {
+  const module = await import('./pages/admin/Orcamentos');
+  return { default: module.OrcamentoFormPage };
+});
+const OrcamentoDetalhePage = lazy(async () => {
+  const module = await import('./pages/admin/Orcamentos');
+  return { default: module.OrcamentoDetalhePage };
+});
+const OrcamentosDashboardPage = lazy(async () => {
+  const module = await import('./pages/admin/Orcamentos');
+  return { default: module.OrcamentosDashboardPage };
+});
+const PedidoFichaPage = lazy(async () => {
+  const module = await import('./pages/admin/Orcamentos');
+  return { default: module.PedidoFichaPage };
+});
 
 function SemPermissao() {
   return (
@@ -133,6 +153,12 @@ function App() {
         <Route path="/admin/produtos/:id/precificacao" element={<ProtectedRoute perfis={['Admin', 'Manager']}><Suspense fallback={<LoadingState />}><PrecificacaoPage /></Suspense></ProtectedRoute>} />
         <Route path="/admin/produtos/:id" element={<ProtectedRoute perfis={['Admin', 'Manager', 'Team']}><Suspense fallback={<LoadingState />}><ProdutoDetalhePage /></Suspense></ProtectedRoute>} />
         <Route path="/relatorios/custos-e-precos" element={<ProtectedRoute perfis={['Admin', 'Manager']}><Suspense fallback={<LoadingState />}><RelatorioCustosEPrecos /></Suspense></ProtectedRoute>} />
+        <Route path="/orcamentos" element={<ProtectedRoute perfis={['Admin', 'Manager']}><Suspense fallback={<LoadingState />}><OrcamentosListaPage /></Suspense></ProtectedRoute>} />
+        <Route path="/orcamentos/novo" element={<ProtectedRoute perfis={['Admin', 'Manager']}><Suspense fallback={<LoadingState />}><OrcamentoFormPage /></Suspense></ProtectedRoute>} />
+        <Route path="/orcamentos/dashboard" element={<ProtectedRoute perfis={['Admin', 'Manager']}><Suspense fallback={<LoadingState />}><OrcamentosDashboardPage /></Suspense></ProtectedRoute>} />
+        <Route path="/orcamentos/:id/editar" element={<ProtectedRoute perfis={['Admin', 'Manager']}><Suspense fallback={<LoadingState />}><OrcamentoFormPage /></Suspense></ProtectedRoute>} />
+        <Route path="/orcamentos/:id" element={<ProtectedRoute perfis={['Admin', 'Manager']}><Suspense fallback={<LoadingState />}><OrcamentoDetalhePage /></Suspense></ProtectedRoute>} />
+        <Route path="/pedidos/:id" element={<ProtectedRoute perfis={['Admin', 'Manager']}><Suspense fallback={<LoadingState />}><PedidoFichaPage /></Suspense></ProtectedRoute>} />
       </Route>
 
       {/* Rota padrão para rotas não mapeadas */}

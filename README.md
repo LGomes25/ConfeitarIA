@@ -11,6 +11,7 @@ Sistema de gestão interna da Mi Cakes para insumos, compras, receitas, produtos
 - autenticação por perfil e gestão de usuários;
 - vitrine pública por categorias;
 - fichas técnicas em PDF sem valores monetários.
+- orçamentos, pedidos e planejamento de produção;
 
 > Custos, preços, margens e subtotais são informações internas. Nunca devem aparecer em telas públicas, APIs públicas ou fichas PDF.
 
@@ -90,7 +91,7 @@ ConfeitarIA/
 | 4 | Concluída | componentes, receitas, produtos e precificação |
 | 5 | Concluída | identidade visual e categorias de produtos |
 | 6 | Concluída | fichas técnicas em PDF |
-| 7 | A definir | painéis gerenciais e integrações |
+| 7 | Concluída | orçamentos, pedidos, produção e planner |
 
 Os requisitos detalhados estão em [docs/sdds/](docs/sdds/) e os ajustes posteriores em [docs/ajustes/](docs/ajustes/).
 

@@ -12,13 +12,19 @@
 - precificação com margem, mão de obra, alerta de custo e análise Pareto;
 - relatórios de custos e preços;
 - geração de fichas técnicas em PDF.
+- cadastro de clientes para orçamentos;
+- criação e edição de orçamentos com itens, pagamento, validade e entrega;
+- ciclo de status: rascunho, enviado, aprovado, recusado e vencido;
+- conversão automática de orçamento aprovado em pedido;
+- ficha de produção e atualização de status dos pedidos;
+- planner semanal, pendências e alerta visual para entregas atrasadas;
 
 ## Usuários e acesso
 
 | Perfil | Permissões principais |
 |---|---|
 | `Admin` | acesso administrativo completo |
-| `Manager` | operação de insumos, compras, receitas, produtos, precificação e relatórios |
+| `Manager` | operação de insumos, compras, receitas, produtos, precificação, relatórios e orçamentos |
 | `Team` | componentes, receitas e consulta interna de produtos |
 | `Customer` | perfil pessoal e acesso público |
 | Visitante | páginas institucionais e vitrine pública |

@@ -6,7 +6,7 @@ import type { DadosSessao } from '../types/usuario';
 interface AuthContextValue {
   sessao: DadosSessao | null;
   erroSessao: string | null;
-  entrar: (tipo: 'Email' | 'Telefone', identificador: string, senha: string) => Promise<void>;
+  entrar: (tipo: 'Email' | 'Telefone', identificador: string, senha: string) => Promise<DadosSessao>;
   sair: () => Promise<void>;
   atualizarSessao: (sessao: DadosSessao) => void;
 }
@@ -24,7 +24,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const entrar = useCallback(async (tipo: 'Email' | 'Telefone', identificador: string, senha: string) => {
-    atualizarSessao(await loginService(tipo, identificador, senha));
+    const novaSessao = await loginService(tipo, identificador, senha);
+    atualizarSessao(novaSessao);
+    return novaSessao;
   }, [atualizarSessao]);
 
   const limparSessao = useCallback(() => {

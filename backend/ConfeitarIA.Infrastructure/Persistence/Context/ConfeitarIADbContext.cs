@@ -23,6 +23,10 @@ public class ConfeitarIADbContext : IdentityDbContext<ApplicationUser>
     public DbSet<ItemExtraProduto> ItensExtrasProduto => Set<ItemExtraProduto>();
     public DbSet<Precificacao> Precificacoes => Set<Precificacao>();
     public DbSet<HistoricoPrecificacaoProduto> HistoricoPrecificacoesProdutos => Set<HistoricoPrecificacaoProduto>();
+    public DbSet<ClienteOrcamento> ClientesOrcamento => Set<ClienteOrcamento>();
+    public DbSet<Orcamento> Orcamentos => Set<Orcamento>();
+    public DbSet<ItemOrcamento> ItensOrcamento => Set<ItemOrcamento>();
+    public DbSet<Pedido> Pedidos => Set<Pedido>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

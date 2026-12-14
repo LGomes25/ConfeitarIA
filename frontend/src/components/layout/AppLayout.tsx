@@ -148,6 +148,10 @@ export function AppLayout({ children, mostrarBarraLateral }: AppLayoutProps) {
     const r = role.toLowerCase();
     return r === 'admin' || r === 'manager';
   }) ?? false;
+  const canAccessOrcamentos = sessao?.usuario.perfis.some((role) => {
+    const r = role.toLowerCase();
+    return r === 'admin' || r === 'manager';
+  }) ?? false;
 
   const items = [
     ...(canAccessInsumosCompras ? navigationItems : []),
@@ -160,6 +164,10 @@ export function AppLayout({ children, mostrarBarraLateral }: AppLayoutProps) {
     ] : []),
     ...(canAccessReports ? [
       { label: 'Custos e preços', path: '/relatorios/custos-e-precos', icon: <AssessmentOutlinedIcon /> },
+    ] : []),
+    ...(canAccessOrcamentos ? [
+      { label: 'Orçamentos', path: '/orcamentos', icon: <ReceiptLongOutlinedIcon /> },
+      { label: 'Planner', path: '/orcamentos/dashboard', icon: <AssessmentOutlinedIcon /> },
     ] : []),
     ...(isAdmin
       ? [{ label: 'Usuários', path: '/admin/usuarios', icon: <AdminPanelSettingsOutlinedIcon /> }]

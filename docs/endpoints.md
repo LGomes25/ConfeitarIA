@@ -89,3 +89,25 @@ Os contratos completos e os schemas são disponíveis no Swagger da API. Esta p�
 | `PATCH` | `/api/usuarios/{id}/desbloquear` | desbloquear usuário |
 | `GET` | `/api/relatorios/custos-e-precos` | consultar relatório |
 | `GET` | `/api/relatorios/custos-e-precos/exportar` | exportar relatório |
+
+## Orçamentos e pedidos
+
+Todos os endpoints desta seção exigem perfil `Admin` ou `Manager`.
+
+| Método | Rota | Finalidade |
+|---|---|---|
+| `GET` | `/api/clientes-orcamento` | listar clientes de orçamento |
+| `POST` | `/api/clientes-orcamento` | cadastrar cliente |
+| `GET` | `/api/clientes-orcamento/{id}` | detalhar cliente |
+| `PUT` | `/api/clientes-orcamento/{id}` | editar cliente |
+| `DELETE` | `/api/clientes-orcamento/{id}` | inativar cliente |
+| `GET` | `/api/orcamentos` | listar orçamentos |
+| `POST` | `/api/orcamentos` | criar rascunho ou orçamento |
+| `GET` | `/api/orcamentos/{id}` | detalhar orçamento |
+| `PUT` | `/api/orcamentos/{id}` | editar orçamento e itens |
+| `PATCH` | `/api/orcamentos/{id}/status` | alterar status |
+| `DELETE` | `/api/orcamentos/{id}` | inativar orçamento |
+| `GET` | `/api/pedidos` | listar pedidos |
+| `GET` | `/api/pedidos/{id}` | detalhar pedido |
+| `PATCH` | `/api/pedidos/{id}/status` | atualizar produção e observações |
+| `GET` | `/api/orcamentos/dashboard` | dados do planner semanal e pendências |

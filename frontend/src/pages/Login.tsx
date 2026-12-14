@@ -20,9 +20,16 @@ export function Login() {
     setErro('');
     setEnviando(true);
     try {
-      await entrar(tipo, identificador, senha);
+      const sessao = await entrar(tipo, identificador, senha);
       const state = location.state as { from?: { pathname?: string; search?: string } } | null;
-      const destino = state?.from?.pathname ? `${state.from.pathname}${state.from.search ?? ''}` : '/perfil';
+      const perfis = sessao.usuario.perfis.map((perfil) => perfil.toLowerCase());
+      const destino = perfis.includes('admin') || perfis.includes('manager')
+        ? '/orcamentos/dashboard'
+        : perfis.includes('customer')
+          ? '/'
+          : state?.from?.pathname
+            ? `${state.from.pathname}${state.from.search ?? ''}`
+            : '/perfil';
       navigate(destino, { replace: true });
     } catch (error) {
       setErro(getApiErrorMessage(error));
