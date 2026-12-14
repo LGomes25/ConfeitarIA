@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Box, Button, Card, CardActionArea, CardContent, Checkbox, Chip, Fade, FormControl, Grid, InputAdornment, InputLabel, MenuItem, OutlinedInput, Paper, Select, Stack, Tab, Tabs, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography, IconButton } from '@mui/material';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Alert, Autocomplete, Box, Button, Card, CardActionArea, CardContent, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Fade, FormControl, FormLabel, Grid, InputAdornment, InputLabel, MenuItem, OutlinedInput, Paper, Select, Stack, Tab, Tabs, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography, IconButton } from '@mui/material';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import PrintRoundedIcon from '@mui/icons-material/PrintRounded';
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
@@ -8,6 +8,7 @@ import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import PersonOutlineRoundedIcon from '@mui/icons-material/PersonOutlineRounded';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { PageHeader } from '../../components/common/PageHeader';
 import { ErrorState, LoadingState, EmptyState } from '../../components/feedback/AsyncStates';
@@ -27,6 +28,43 @@ const statusColor = (status: string): 'default' | 'info' | 'success' | 'warning'
 const STATUS_ORCAMENTO = ['Rascunho', 'Enviado', 'Aprovado', 'Recusado', 'Vencido'] as const;
 const TODOS_STATUS = '__todos__';
 type StatusOrcamento = typeof STATUS_ORCAMENTO[number];
+const TELEFONE_PADRAO = '(22) 9999-9999';
+const OPCAO_NOVO_CLIENTE: ClienteOrcamento = {
+  id: 0,
+  nome: 'Cadastrar novo cliente',
+  telefone: '',
+  endereco: null,
+  customerId: null,
+  ativo: true,
+  dataCriacao: '',
+};
+
+const formatarTelefone = (value: string) => {
+  const digits = value.replace(/\D/g, '').slice(0, 11);
+  if (!digits) return '';
+  if (digits.length <= 2) return `(${digits}`;
+  const ddd = digits.slice(0, 2);
+  const subscriber = digits.slice(2);
+  if (subscriber.length <= 4) return `(${ddd}) ${subscriber}`;
+  if (digits.length <= 10) return `(${ddd}) ${subscriber.slice(0, 4)}-${subscriber.slice(4)}`;
+  return `(${ddd}) ${subscriber.slice(0, 5)}-${subscriber.slice(5)}`;
+};
+
+const telefoneExibido = (telefone?: string | null) =>
+  telefone?.trim() ? formatarTelefone(telefone) : TELEFONE_PADRAO;
+
+const clienteEstaCompleto = (
+  cliente: ClienteOrcamento | null | undefined,
+): cliente is ClienteOrcamento =>
+  Boolean(
+    cliente &&
+    Number.isInteger(cliente.id) &&
+    cliente.id > 0 &&
+    typeof cliente.nome === 'string' &&
+    cliente.nome.trim() &&
+    typeof cliente.telefone === 'string' &&
+    (!cliente.telefone.trim() || [10, 11].includes(cliente.telefone.replace(/\D/g, '').length)),
+  );
 
 function OrcamentoStatusChip({ status }: { status: string }) {
   const style: Record<string, { backgroundColor: string; color: string }> = {
@@ -325,10 +363,18 @@ export function OrcamentoFormPage() {
   const navigate = useNavigate();
   const [clientes, setClientes] = useState<ClienteOrcamento[]>([]);
   const [produtos, setProdutos] = useState<Produto[]>([]);
-  const [clienteId, setClienteId] = useState<number | ''>('');
-  const [novoNome, setNovoNome] = useState('');
-  const [novoTelefone, setNovoTelefone] = useState('');
-  const [novoEndereco, setNovoEndereco] = useState('');
+  const [clienteSelecionado, setClienteSelecionado] = useState<ClienteOrcamento | null>(null);
+  const [dadosFormularioLoading, setDadosFormularioLoading] = useState(true);
+  const [dadosFormularioError, setDadosFormularioError] = useState<string>();
+  const [orcamentoLoading, setOrcamentoLoading] = useState(Boolean(id));
+  const [dialogClienteOpen, setDialogClienteOpen] = useState(false);
+  const [confirmarEdicaoOpen, setConfirmarEdicaoOpen] = useState(false);
+  const [clienteEmEdicaoId, setClienteEmEdicaoId] = useState<number | null>(null);
+  const [nomeCliente, setNomeCliente] = useState('');
+  const [telefoneCliente, setTelefoneCliente] = useState('');
+  const [enderecoCliente, setEnderecoCliente] = useState('');
+  const [erroDialogCliente, setErroDialogCliente] = useState<string>();
+  const [salvandoCliente, setSalvandoCliente] = useState(false);
   const [observacoes, setObservacoes] = useState('');
   const [tipoEntrega, setTipoEntrega] = useState('Retirada');
   const [enderecoEntrega, setEnderecoEntrega] = useState('');
@@ -342,37 +388,165 @@ export function OrcamentoFormPage() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    orcamentosService.listarClientes().then(setClientes).catch(c => setError(getApiErrorMessage(c)));
-    fase4Service.listarProdutos({ status: 'ativos' }).then(setProdutos).catch(() => setProdutos([]));
+    let active = true;
+    Promise.all([
+      orcamentosService.listarClientes(),
+      fase4Service.listarProdutos({ status: 'ativos' }),
+    ])
+      .then(([clientesResult, produtosResult]) => {
+        if (!Array.isArray(clientesResult) || clientesResult.some((cliente) => !clienteEstaCompleto(cliente))) {
+          throw new Error('A lista de clientes retornou dados incompletos.');
+        }
+        if (!Array.isArray(produtosResult) || produtosResult.some((produto) =>
+          !produto || !Number.isInteger(produto.id) || !produto.nomePublico?.trim(),
+        )) {
+          throw new Error('A lista de produtos retornou dados incompletos.');
+        }
+        if (!active) return;
+        setClientes(clientesResult);
+        setProdutos(produtosResult);
+      })
+      .catch((cause: unknown) => {
+        if (!active) return;
+        const message = cause instanceof Error ? cause.message : getApiErrorMessage(cause);
+        setDadosFormularioError(message);
+        setError(message);
+      })
+      .finally(() => {
+        if (active) setDadosFormularioLoading(false);
+      });
+    return () => { active = false; };
   }, []);
+
   useEffect(() => {
     if (!id) return;
-    orcamentosService.obter(Number(id)).then(o => {
-      setClienteId(o.cliente.id); setObservacoes(o.observacoes ?? ''); setTipoEntrega(o.tipoEntrega);
-      setEnderecoEntrega(o.enderecoEntrega ?? ''); setDataEntrega(o.dataEntrega?.substring(0,10) ?? '');
-      setHoraEntrega(o.horaEntrega?.substring(0,5) ?? ''); setValidade(o.validadeDias?.toString() ?? '');
-      setValorVista(String(o.valorVista)); setValorCartao(o.valorCartao?.toString() ?? '');
-      setItens(o.itens.map(i => ({ tipoReferencia:i.tipoReferencia, produtoId:i.produtoId ?? undefined,
-        receitaId:i.receitaId ?? undefined, componenteId:i.componenteId ?? undefined, descricao:i.descricao, quantidade:i.quantidade, valorUnitario:i.valorUnitario })));
-    }).catch(c => setError(getApiErrorMessage(c)));
+    let active = true;
+    setOrcamentoLoading(true);
+    orcamentosService.obter(Number(id)).then((orcamento) => {
+      if (!clienteEstaCompleto(orcamento.cliente)) {
+        throw new Error('O orçamento retornou dados incompletos do cliente.');
+      }
+      if (!active) return;
+      setClienteSelecionado(orcamento.cliente);
+      setObservacoes(orcamento.observacoes ?? '');
+      setTipoEntrega(orcamento.tipoEntrega);
+      setEnderecoEntrega(orcamento.enderecoEntrega ?? '');
+      setDataEntrega(orcamento.dataEntrega?.substring(0, 10) ?? '');
+      setHoraEntrega(orcamento.horaEntrega?.substring(0, 5) ?? '');
+      setValidade(orcamento.validadeDias?.toString() ?? '');
+      setValorVista(String(orcamento.valorVista));
+      setValorCartao(orcamento.valorCartao?.toString() ?? '');
+      setItens(orcamento.itens.map((item) => ({
+        tipoReferencia: item.tipoReferencia,
+        produtoId: item.produtoId ?? undefined,
+        receitaId: item.receitaId ?? undefined,
+        componenteId: item.componenteId ?? undefined,
+        descricao: item.descricao,
+        quantidade: item.quantidade,
+        valorUnitario: item.valorUnitario,
+      })));
+    }).catch((cause: unknown) => {
+      if (!active) return;
+      const message = cause instanceof Error ? cause.message : getApiErrorMessage(cause);
+      setDadosFormularioError(message);
+      setError(message);
+    }).finally(() => {
+      if (active) setOrcamentoLoading(false);
+    });
+    return () => { active = false; };
   }, [id]);
 
   const addProduto = (produtoId: number) => {
     const p = produtos.find(x => x.id === produtoId);
     if (p) setItens(c => [...c, { tipoReferencia:'Produto', produtoId, descricao:p.nomePublico, quantidade:1, valorUnitario:0 }]);
   };
+  const abrirCadastroCliente = () => {
+    setClienteEmEdicaoId(null);
+    setNomeCliente('');
+    setTelefoneCliente('');
+    setEnderecoCliente('');
+    setErroDialogCliente(undefined);
+    setDialogClienteOpen(true);
+  };
+  const abrirEdicaoCliente = () => {
+    if (!clienteSelecionado) return;
+    setClienteEmEdicaoId(clienteSelecionado.id);
+    setNomeCliente(clienteSelecionado.nome);
+    setTelefoneCliente(telefoneExibido(clienteSelecionado.telefone));
+    setEnderecoCliente(clienteSelecionado.endereco ?? '');
+    setErroDialogCliente(undefined);
+    setDialogClienteOpen(true);
+  };
+  const salvarCliente = async () => {
+    const nome = nomeCliente.trim();
+    const telefone = formatarTelefone(telefoneCliente);
+    const quantidadeDigitos = telefone.replace(/\D/g, '').length;
+    if (!nome || !telefoneCliente.trim()) {
+      setErroDialogCliente('Preencha o nome e o telefone do cliente.');
+      return;
+    }
+    if (quantidadeDigitos < 10) {
+      setErroDialogCliente('Informe um telefone com DDD e 8 ou 9 dígitos.');
+      return;
+    }
+
+    setSalvandoCliente(true);
+    setErroDialogCliente(undefined);
+    setError(undefined);
+    try {
+      const payload = {
+        nome,
+        telefone,
+        endereco: enderecoCliente.trim() || undefined,
+        customerId: clienteEmEdicaoId === null ? undefined : clienteSelecionado?.customerId ?? undefined,
+      };
+      const cliente = clienteEmEdicaoId === null
+        ? await orcamentosService.criarCliente(payload)
+        : await orcamentosService.atualizarCliente(clienteEmEdicaoId, payload);
+      if (!clienteEstaCompleto(cliente) || !cliente.telefone.trim()) {
+        throw new Error('A API retornou dados incompletos do cliente salvo.');
+      }
+      setClientes((current) =>
+        [...current.filter((item) => item.id !== cliente.id), cliente]
+          .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
+      );
+      setClienteSelecionado(cliente);
+      setDialogClienteOpen(false);
+      setConfirmarEdicaoOpen(false);
+    } catch (cause) {
+      setErroDialogCliente(cause instanceof Error ? cause.message : getApiErrorMessage(cause));
+      setConfirmarEdicaoOpen(false);
+    } finally {
+      setSalvandoCliente(false);
+    }
+  };
+  const enviarFormularioCliente = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (clienteEmEdicaoId !== null) {
+      const telefone = formatarTelefone(telefoneCliente);
+      if (!nomeCliente.trim() || !telefoneCliente.trim()) {
+        setErroDialogCliente('Preencha o nome e o telefone do cliente.');
+        return;
+      }
+      if (telefone.replace(/\D/g, '').length < 10) {
+        setErroDialogCliente('Informe um telefone com DDD e 8 ou 9 dígitos.');
+        return;
+      }
+      setConfirmarEdicaoOpen(true);
+      return;
+    }
+    void salvarCliente();
+  };
+
   const salvar = async (status: 'Rascunho'|'Enviado') => {
     setSaving(true); setError(undefined);
     try {
-      let finalClienteId = typeof clienteId === 'number' ? clienteId : undefined;
-      if (!finalClienteId) {
-        if (!novoNome.trim() || !novoTelefone.trim()) throw new Error('Selecione ou cadastre um cliente antes de montar os itens.');
-        const cliente = await orcamentosService.criarCliente({ nome:novoNome, telefone:novoTelefone, endereco:novoEndereco || undefined });
-        finalClienteId = cliente.id;
+      if (!clienteSelecionado || dadosFormularioError) {
+        throw new Error('Selecione um cliente válido antes de salvar o orçamento.');
       }
       if (status === 'Enviado' && !validade.trim()) throw new Error('Informe a validade antes de enviar o orçamento.');
       if (tipoEntrega === 'Entrega' && !enderecoEntrega.trim()) throw new Error('Informe o endereço de entrega.');
-      const payload: OrcamentoRequest = { clienteId:finalClienteId, observacoes, tipoEntrega, enderecoEntrega:enderecoEntrega || undefined,
+      const payload: OrcamentoRequest = { clienteId:clienteSelecionado.id, observacoes, tipoEntrega, enderecoEntrega:enderecoEntrega || undefined,
         dataEntrega:dataEntrega || undefined, horaEntrega:horaEntrega || undefined, validadeDias:validade.trim()?Number(validade):undefined,
         valorVista:Number(valorVista), valorCartao:valorCartao===''?undefined:Number(valorCartao), itens };
       const result = await orcamentosService.salvar(payload, id ? Number(id) : undefined);
@@ -382,56 +556,236 @@ export function OrcamentoFormPage() {
     finally { setSaving(false); }
   };
   const total = itens.reduce((sum, i) => sum + i.quantidade*i.valorUnitario, 0);
+  const clienteBloqueado = !clienteSelecionado || Boolean(dadosFormularioError) || dadosFormularioLoading || orcamentoLoading;
+  const clientesDisponiveis = clienteSelecionado && !clientes.some((cliente) => cliente.id === clienteSelecionado.id)
+    ? [clienteSelecionado, ...clientes]
+    : clientes;
+  const opcoesCliente = [OPCAO_NOVO_CLIENTE, ...clientesDisponiveis];
+
   return <>
     <Button component={Link} to="/orcamentos" startIcon={<ArrowBackRoundedIcon />} sx={{ mb:2 }}>Voltar</Button>
     <PageHeader title={id?'Editar orçamento':'Novo orçamento'} description="Salve ou selecione o cliente antes dos itens." />
     {error && <Alert severity="error" sx={{ mb:2 }}>{error}</Alert>}
     <Stack spacing={3}>
-      <Paper sx={{ p:3 }}><Typography variant="h6" sx={{ mb:2 }}>1. Cliente</Typography>
-        <Grid container spacing={2}>
-          <Grid xs={12}><TextField select fullWidth label="Cliente existente" value={clienteId} onChange={e=>setClienteId(e.target.value===''?'':Number(e.target.value))}>
-            <MenuItem value="">Cadastrar novo cliente</MenuItem>{clientes.map(c=><MenuItem key={c.id} value={c.id}>{c.nome} - {c.telefone}</MenuItem>)}</TextField></Grid>
-          {clienteId=== '' && <>
-            <Grid xs={12}><TextField fullWidth label="Nome" value={novoNome} onChange={e=>setNovoNome(e.target.value)} /></Grid>
-            <Grid xs={12}><TextField fullWidth label="Telefone" value={novoTelefone} onChange={e=>setNovoTelefone(e.target.value)} /></Grid>
-            <Grid xs={12}><TextField fullWidth label="Endereço" value={novoEndereco} onChange={e=>setNovoEndereco(e.target.value)} /></Grid>
-          </>}
-        </Grid>
-      </Paper>
-      <Paper sx={{ p:3 }}><Typography variant="h6" sx={{ mb:2 }}>2. Itens</Typography>
-        <Stack direction={{xs:'column',sm:'row'}} spacing={1} sx={{ mb:2 }}>
-          <TextField select size="small" label="Adicionar produto" value="" onChange={e=>addProduto(Number(e.target.value))} sx={{ minWidth:220 }}>{produtos.map(p=><MenuItem key={p.id} value={p.id}>{p.nomePublico}</MenuItem>)}</TextField>
-          <Button variant="outlined" onClick={()=>setItens(c=>[...c,{tipoReferencia:'Extra',descricao:'',quantidade:1,valorUnitario:0}])}>Adicionar item extra</Button>
+      <Paper sx={{ p:3 }}>
+        <Typography variant="h6" sx={{ mb:2 }}>1. Cliente</Typography>
+        <Stack spacing={2}>
+          <Box>
+            <FormLabel sx={{ display:'block', mb:0.75 }}>Cliente cadastrado</FormLabel>
+            <Autocomplete
+              fullWidth
+              options={opcoesCliente}
+              value={clienteSelecionado}
+              loading={dadosFormularioLoading}
+              disabled={Boolean(dadosFormularioError) || orcamentoLoading}
+              getOptionLabel={(option) =>
+                option.id === OPCAO_NOVO_CLIENTE.id
+                  ? option.nome
+                  : `${option.nome} — ${telefoneExibido(option.telefone)}`
+              }
+              isOptionEqualToValue={(option, value) => option.id === value.id}
+              filterOptions={(options, state) => {
+                const query = state.inputValue.trim().toLocaleLowerCase('pt-BR');
+                if (!query) return options;
+                const digits = query.replace(/\D/g, '');
+                return options.filter((option) =>
+                  option.id === OPCAO_NOVO_CLIENTE.id ||
+                  option.nome.toLocaleLowerCase('pt-BR').includes(query) ||
+                  (digits.length > 0 && (option.telefone ?? '').replace(/\D/g, '').includes(digits)),
+                );
+              }}
+              onChange={(_, option) => {
+                if (!option) {
+                  setClienteSelecionado(null);
+                  return;
+                }
+                if (option.id === OPCAO_NOVO_CLIENTE.id) {
+                  abrirCadastroCliente();
+                  return;
+                }
+                setClienteSelecionado(option);
+                setError(undefined);
+              }}
+              renderOption={(props, option) => (
+                <Box component="li" {...props} key={option.id} sx={{ display:'flex', alignItems:'center', gap:1.25, py:1 }}>
+                  {option.id === OPCAO_NOVO_CLIENTE.id ? (
+                    <>
+                      <AddRoundedIcon color="primary" fontSize="small" />
+                      <Typography color="primary.main" fontWeight={600}>{option.nome}</Typography>
+                    </>
+                  ) : (
+                    <>
+                      <PersonOutlineRoundedIcon color="action" fontSize="small" />
+                      <Box>
+                        <Typography>{option.nome}</Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          {telefoneExibido(option.telefone)}
+                        </Typography>
+                      </Box>
+                    </>
+                  )}
+                </Box>
+              )}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  fullWidth
+                  placeholder="Buscar por nome ou telefone"
+                  inputProps={{ ...params.inputProps, 'aria-label':'Buscar cliente por nome ou telefone' }}
+                />
+              )}
+              noOptionsText="Nenhum cliente encontrado"
+            />
+          </Box>
+          {dadosFormularioLoading && <LoadingState label="Carregando clientes e produtos..." />}
+          {orcamentoLoading && <LoadingState label="Carregando orçamento..." />}
+          {!clienteSelecionado && !dadosFormularioLoading && !dadosFormularioError && (
+            <Alert severity="info">Selecione ou cadastre um cliente para liberar as demais etapas.</Alert>
+          )}
+          {clienteSelecionado && (
+            <Card variant="outlined" sx={{ borderColor:'primary.light', bgcolor:'action.hover' }}>
+              <CardContent sx={{ '&:last-child':{ pb:2 }, py:2 }}>
+                <Stack direction={{ xs:'column', sm:'row' }} spacing={1.5} alignItems={{ sm:'center' }}>
+                  <PersonOutlineRoundedIcon color="primary" />
+                  <Box sx={{ flex:1, minWidth:0 }}>
+                    <Typography fontWeight={700}>{clienteSelecionado.nome}</Typography>
+                    <Stack spacing={0.25}>
+                      <Typography variant="body2" color="text.secondary" sx={{ overflowWrap:'anywhere' }}>
+                        Telefone: {telefoneExibido(clienteSelecionado.telefone)}
+                      </Typography>
+                      <Typography variant="body2" color="text.secondary" sx={{ overflowWrap:'anywhere' }}>
+                        Endereço: {clienteSelecionado.endereco || 'Não informado'}
+                      </Typography>
+                    </Stack>
+                  </Box>
+                  <Button variant="outlined" onClick={abrirEdicaoCliente}>Editar cliente</Button>
+                </Stack>
+              </CardContent>
+            </Card>
+          )}
         </Stack>
-        {itens.map((item,index)=><Grid container spacing={1} key={index} sx={{ mb:1 }}>
-          <Grid xs={12}><TextField fullWidth size="small" label="Descrição" value={item.descricao} onChange={e=>setItens(c=>c.map((x,i)=>i===index?{...x,descricao:e.target.value}:x))}/></Grid>
-          <Grid xs={6}><TextField fullWidth size="small" type="number" label="Qtd." value={item.quantidade} onChange={e=>setItens(c=>c.map((x,i)=>i===index?{...x,quantidade:Number(e.target.value)}:x))}/></Grid>
-          <Grid xs={6}><TextField fullWidth size="small" type="number" label="Valor" value={item.valorUnitario} onChange={e=>setItens(c=>c.map((x,i)=>i===index?{...x,valorUnitario:Number(e.target.value)}:x))}/></Grid>
-          <Grid xs={12}><Button color="error" onClick={()=>setItens(c=>c.filter((_,i)=>i!==index))}>Remover</Button></Grid>
-        </Grid>)}
-        <Typography align="right" fontWeight={800}>Total: {money(total)}</Typography>
       </Paper>
-      <Paper sx={{ p:3 }}><Typography variant="h6" sx={{ mb:2 }}>3. Entrega</Typography>
-        <Grid container spacing={2}>
-          <Grid xs={12}><TextField select fullWidth label="Tipo" value={tipoEntrega} onChange={e=>setTipoEntrega(e.target.value)}><MenuItem value="Retirada">Retirada</MenuItem><MenuItem value="Entrega">Entrega</MenuItem></TextField></Grid>
-          <Grid xs={6}><TextField fullWidth type="date" label="Data" value={dataEntrega} onChange={e=>setDataEntrega(e.target.value)} InputLabelProps={{shrink:true}} /></Grid>
-          <Grid xs={6}><TextField fullWidth type="time" label="Hora" value={horaEntrega} onChange={e=>setHoraEntrega(e.target.value)} InputLabelProps={{shrink:true}} /></Grid>
-          <Grid xs={12}><TextField fullWidth label="Endereço" value={enderecoEntrega} onChange={e=>setEnderecoEntrega(e.target.value)} /></Grid>
-          <Grid xs={12}><TextField fullWidth multiline rows={3} label="Observações" value={observacoes} onChange={e=>setObservacoes(e.target.value)} /></Grid>
-        </Grid>
+      <Paper sx={{ p:3 }}>
+        <Typography variant="h6" sx={{ mb:2 }}>2. Itens</Typography>
+        {!clienteSelecionado && <Alert severity="info" sx={{ mb:2 }}>Selecione um cliente para prosseguir.</Alert>}
+        <fieldset disabled={clienteBloqueado || saving} style={{ border:0, margin:0, minWidth:0, padding:0, opacity:clienteBloqueado ? 0.55 : 1 }}>
+          <Stack direction={{xs:'column',sm:'row'}} spacing={1} sx={{ mb:2 }}>
+            <TextField select size="small" label="Adicionar produto" value="" onChange={e=>addProduto(Number(e.target.value))} sx={{ minWidth:220 }}>{produtos.map(p=><MenuItem key={p.id} value={p.id}>{p.nomePublico}</MenuItem>)}</TextField>
+            <Button variant="outlined" onClick={()=>setItens(c=>[...c,{tipoReferencia:'Extra',descricao:'',quantidade:1,valorUnitario:0}])}>Adicionar item extra</Button>
+          </Stack>
+          {itens.map((item,index)=><Grid container spacing={1} key={index} sx={{ mb:1 }}>
+            <Grid xs={12}><TextField fullWidth size="small" label="Descrição" value={item.descricao} onChange={e=>setItens(c=>c.map((x,i)=>i===index?{...x,descricao:e.target.value}:x))}/></Grid>
+            <Grid xs={6}><TextField fullWidth size="small" type="number" label="Qtd." value={item.quantidade} onChange={e=>setItens(c=>c.map((x,i)=>i===index?{...x,quantidade:Number(e.target.value)}:x))}/></Grid>
+            <Grid xs={6}><TextField fullWidth size="small" type="number" label="Valor" value={item.valorUnitario} onChange={e=>setItens(c=>c.map((x,i)=>i===index?{...x,valorUnitario:Number(e.target.value)}:x))}/></Grid>
+            <Grid xs={12}><Button color="error" onClick={()=>setItens(c=>c.filter((_,i)=>i!==index))}>Remover</Button></Grid>
+          </Grid>)}
+          <Typography align="right" fontWeight={800}>Total: {money(total)}</Typography>
+        </fieldset>
       </Paper>
-      <Paper sx={{ p:3 }}><Typography variant="h6" sx={{ mb:2 }}>4. Pagamento e validade</Typography>
-        <Grid container spacing={2}>
-          <Grid xs={12}><TextField fullWidth type="number" label="Valor à vista" value={valorVista} onChange={e=>setValorVista(e.target.value)} /></Grid>
-          <Grid xs={12}><TextField fullWidth type="number" label="Valor no cartão" value={valorCartao} onChange={e=>setValorCartao(e.target.value)} /></Grid>
-          <Grid xs={12}><TextField select fullWidth label="Validade" value={validade} onChange={e=>setValidade(e.target.value)}><MenuItem value="">Sem validade</MenuItem>{['7','10','15','30'].map(v=><MenuItem key={v} value={v}>{v} dias</MenuItem>)}</TextField></Grid>
-        </Grid>
-        <Stack direction={{xs:'column',sm:'row'}} spacing={1} justifyContent="flex-end" sx={{ mt:3 }}>
-          <Button disabled={saving} variant="outlined" onClick={()=>void salvar('Rascunho')}>Salvar rascunho</Button>
-          <Button disabled={saving} variant="contained" onClick={()=>void salvar('Enviado')}>Salvar e enviar</Button>
-        </Stack>
+      <Paper sx={{ p:3 }}>
+        <Typography variant="h6" sx={{ mb:2 }}>3. Entrega</Typography>
+        {!clienteSelecionado && <Alert severity="info" sx={{ mb:2 }}>Selecione um cliente para prosseguir.</Alert>}
+        <fieldset disabled={clienteBloqueado || saving} style={{ border:0, margin:0, minWidth:0, padding:0, opacity:clienteBloqueado ? 0.55 : 1 }}>
+          <Grid container spacing={2}>
+            <Grid xs={12}><TextField select fullWidth label="Tipo" value={tipoEntrega} onChange={e=>setTipoEntrega(e.target.value)}><MenuItem value="Retirada">Retirada</MenuItem><MenuItem value="Entrega">Entrega</MenuItem></TextField></Grid>
+            <Grid xs={6}><TextField fullWidth type="date" label="Data" value={dataEntrega} onChange={e=>setDataEntrega(e.target.value)} InputLabelProps={{shrink:true}} /></Grid>
+            <Grid xs={6}><TextField fullWidth type="time" label="Hora" value={horaEntrega} onChange={e=>setHoraEntrega(e.target.value)} InputLabelProps={{shrink:true}} /></Grid>
+            <Grid xs={12}><TextField fullWidth label="Endereço" value={enderecoEntrega} onChange={e=>setEnderecoEntrega(e.target.value)} /></Grid>
+            <Grid xs={12}><TextField fullWidth multiline rows={3} label="Observações" value={observacoes} onChange={e=>setObservacoes(e.target.value)} /></Grid>
+          </Grid>
+        </fieldset>
+      </Paper>
+      <Paper sx={{ p:3 }}>
+        <Typography variant="h6" sx={{ mb:2 }}>4. Pagamento e validade</Typography>
+        {!clienteSelecionado && <Alert severity="info" sx={{ mb:2 }}>Selecione um cliente para prosseguir.</Alert>}
+        <fieldset disabled={clienteBloqueado || saving} style={{ border:0, margin:0, minWidth:0, padding:0, opacity:clienteBloqueado ? 0.55 : 1 }}>
+          <Grid container spacing={2}>
+            <Grid xs={12}><TextField fullWidth type="number" label="Valor à vista" value={valorVista} onChange={e=>setValorVista(e.target.value)} /></Grid>
+            <Grid xs={12}><TextField fullWidth type="number" label="Valor no cartão" value={valorCartao} onChange={e=>setValorCartao(e.target.value)} /></Grid>
+            <Grid xs={12}><TextField select fullWidth label="Validade" value={validade} onChange={e=>setValidade(e.target.value)}><MenuItem value="">Sem validade</MenuItem>{['7','10','15','30'].map(v=><MenuItem key={v} value={v}>{v} dias</MenuItem>)}</TextField></Grid>
+          </Grid>
+          <Stack direction={{xs:'column',sm:'row'}} spacing={1} justifyContent="flex-end" sx={{ mt:3 }}>
+            <Button disabled={saving} variant="outlined" onClick={()=>void salvar('Rascunho')}>Salvar rascunho</Button>
+            <Button disabled={saving} variant="contained" onClick={()=>void salvar('Enviado')}>Salvar e enviar</Button>
+          </Stack>
+        </fieldset>
       </Paper>
     </Stack>
+    <Dialog
+      open={dialogClienteOpen}
+      onClose={salvandoCliente ? undefined : () => setDialogClienteOpen(false)}
+      maxWidth="sm"
+      fullWidth
+    >
+      <form onSubmit={enviarFormularioCliente}>
+        <DialogTitle>{clienteEmEdicaoId === null ? 'Cadastrar novo cliente' : 'Editar cliente'}</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ pt:1 }}>
+            {erroDialogCliente && <Alert severity="error">{erroDialogCliente}</Alert>}
+            <Box>
+              <FormLabel htmlFor="cliente-modal-nome" sx={{ display:'block', mb:0.75 }}>Nome</FormLabel>
+              <TextField
+                id="cliente-modal-nome"
+                value={nomeCliente}
+                onChange={(event) => setNomeCliente(event.target.value)}
+                required
+                autoFocus
+                fullWidth
+              />
+            </Box>
+            <Box>
+              <FormLabel htmlFor="cliente-modal-telefone" sx={{ display:'block', mb:0.75 }}>Telefone</FormLabel>
+              <TextField
+                id="cliente-modal-telefone"
+                type="tel"
+                value={telefoneCliente}
+                onChange={(event) => setTelefoneCliente(formatarTelefone(event.target.value))}
+                placeholder={TELEFONE_PADRAO}
+                inputProps={{ inputMode:'tel', maxLength:16 }}
+                required
+                fullWidth
+              />
+            </Box>
+            <Box>
+              <FormLabel htmlFor="cliente-modal-endereco" sx={{ display:'block', mb:0.75 }}>Endereço</FormLabel>
+              <TextField
+                id="cliente-modal-endereco"
+                value={enderecoCliente}
+                onChange={(event) => setEnderecoCliente(event.target.value)}
+                fullWidth
+              />
+            </Box>
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ px:3, pb:2.5 }}>
+          <Button onClick={() => setDialogClienteOpen(false)} disabled={salvandoCliente} color="inherit">
+            Cancelar
+          </Button>
+          <Button type="submit" variant="contained" disabled={salvandoCliente || !nomeCliente.trim() || !telefoneCliente.trim()}>
+            {salvandoCliente ? 'Salvando...' : 'Salvar'}
+          </Button>
+        </DialogActions>
+      </form>
+    </Dialog>
+    <Dialog
+      open={confirmarEdicaoOpen}
+      onClose={salvandoCliente ? undefined : () => setConfirmarEdicaoOpen(false)}
+      maxWidth="xs"
+      fullWidth
+    >
+      <DialogTitle>Confirmar atualização</DialogTitle>
+      <DialogContent>
+        <Typography color="text.secondary">Deseja atualizar os dados do cadastro do cliente?</Typography>
+      </DialogContent>
+      <DialogActions sx={{ px:3, pb:2.5 }}>
+        <Button onClick={() => setConfirmarEdicaoOpen(false)} disabled={salvandoCliente} color="inherit">
+          Cancelar
+        </Button>
+        <Button onClick={() => void salvarCliente()} disabled={salvandoCliente} variant="contained">
+          {salvandoCliente ? 'Salvando...' : 'Confirmar'}
+        </Button>
+      </DialogActions>
+    </Dialog>
   </>;
 }
 

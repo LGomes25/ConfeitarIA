@@ -17,6 +17,8 @@ export const orcamentosService = {
   listarClientes: async () => (await api.get<ClienteOrcamento[]>('/clientes-orcamento')).data,
   criarCliente: async (data: Omit<ClienteOrcamento, 'id' | 'ativo' | 'dataCriacao'>) =>
     (await api.post<ClienteOrcamento>('/clientes-orcamento', data)).data,
+  atualizarCliente: async (id: number, data: Omit<ClienteOrcamento, 'id' | 'ativo' | 'dataCriacao'>) =>
+    (await api.put<ClienteOrcamento>(`/clientes-orcamento/${id}`, data)).data,
   listar: async (status?: string) =>
     (await api.get<Orcamento[]>('/orcamentos', { params: status ? { status } : undefined })).data,
   obter: async (id: number) => (await api.get<Orcamento>(`/orcamentos/${id}`)).data,
