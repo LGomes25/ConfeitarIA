@@ -87,6 +87,14 @@ Desenvolver um módulo completamente separado para a gestão de orçamentos e pe
 - **Totalmente responsivo:** deve funcionar perfeitamente em **celulares, tablets e desktops**, seguindo os mesmos padrões de responsividade já implementados nas outras telas
 - Reutilizar todos os componentes já existentes (botões, inputs, tabelas, cards, campos de busca, mensagens)
 
+### 4.10 Listagem de Orçamentos
+- Exibir o título **Orçamentos**, a descrição *"Crie, envie e acompanhe propostas comerciais"* e a ação **Novo orçamento**
+- Listar orçamento/ID, data de criação, status, cliente, valor total, data de entrega e ações de visualização e edição
+- Ordenar por data de criação, do mais recente para o mais antigo
+- Permitir combinar seleção múltipla de status, busca parcial pelo nome do cliente e período de entrega (De/Até)
+- Mostrar a quantidade de resultados, status com cores e datas/valores formatados para pt-BR
+- Em telas estreitas, manter a tabela legível com rolagem horizontal; sem registros, orientar a criação do primeiro orçamento
+
 ## 5. PERMISSÕES
 | Perfil | Acesso |
 |---|---|

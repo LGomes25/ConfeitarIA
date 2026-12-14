@@ -1,23 +1,49 @@
-import { useEffect, useState } from 'react';
-import { Alert, Box, Button, Card, CardActionArea, CardContent, Chip, Fade, Grid, MenuItem, Paper, Stack, Tab, Tabs, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Alert, Box, Button, Card, CardActionArea, CardContent, Checkbox, Chip, Fade, FormControl, Grid, InputAdornment, InputLabel, MenuItem, OutlinedInput, Paper, Select, Stack, Tab, Tabs, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography, IconButton } from '@mui/material';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import PrintRoundedIcon from '@mui/icons-material/PrintRounded';
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
 import ChevronLeftRoundedIcon from '@mui/icons-material/ChevronLeftRounded';
 import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
+import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
+import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { PageHeader } from '../../components/common/PageHeader';
-import { LoadingState, EmptyState } from '../../components/feedback/AsyncStates';
+import { ErrorState, LoadingState, EmptyState } from '../../components/feedback/AsyncStates';
 import { getApiErrorMessage } from '../../services/api';
 import { orcamentosService } from '../../services/orcamentosService';
 import type { PedidoDashboard } from '../../services/orcamentosService';
 import { fase4Service } from '../../services/fase4Service';
 import type { ClienteOrcamento, Orcamento, OrcamentoRequest, ItemOrcamentoRequest } from '../../types/orcamento.types';
 import type { Produto } from '../../types/produto.types';
+import { useAsyncData } from '../../hooks/useAsyncData';
+import { formatCurrency, formatDate } from '../../utils/format';
 
 const money = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
 const statusColor = (status: string): 'default' | 'info' | 'success' | 'warning' | 'error' =>
   status === 'Aprovado' ? 'success' : status === 'Enviado' ? 'info' : status === 'Recusado' ? 'error' : status === 'Vencido' ? 'warning' : 'default';
+
+const STATUS_ORCAMENTO = ['Rascunho', 'Enviado', 'Aprovado', 'Recusado', 'Vencido'] as const;
+const TODOS_STATUS = '__todos__';
+type StatusOrcamento = typeof STATUS_ORCAMENTO[number];
+
+function OrcamentoStatusChip({ status }: { status: string }) {
+  const style: Record<string, { backgroundColor: string; color: string }> = {
+    Rascunho: { backgroundColor: '#f1efed', color: '#82736d' },
+    Enviado: { backgroundColor: '#e8f1ff', color: '#2179fd' },
+    Aprovado: { backgroundColor: '#e6f5ee', color: '#4f806a' },
+    Recusado: { backgroundColor: '#ffebee', color: '#d32f2f' },
+    Vencido: { backgroundColor: '#fff4e5', color: '#e69500' },
+  };
+  return (
+    <Chip
+      size="small"
+      label={status}
+      sx={{ fontWeight: 600, ...(style[status] ?? { backgroundColor: '#f1efed', color: '#82736d' }) }}
+    />
+  );
+}
 
 const startOfWeek = (date: Date) => {
   const result = new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -62,24 +88,235 @@ const statusPedidoColor = (pedido: PedidoDashboard): 'default' | 'info' | 'succe
 };
 
 export function OrcamentosListaPage() {
-  const [data, setData] = useState<Orcamento[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [status, setStatus] = useState('');
-  const [error, setError] = useState<string>();
-  useEffect(() => {
-    setLoading(true);
-    orcamentosService.listar(status || undefined).then(setData).catch(c => setError(getApiErrorMessage(c))).finally(() => setLoading(false));
-  }, [status]);
+  const navigate = useNavigate();
+  const [statusSelecionados, setStatusSelecionados] = useState<StatusOrcamento[]>([]);
+  const [termoCliente, setTermoCliente] = useState('');
+  const [dataEntregaDe, setDataEntregaDe] = useState('');
+  const [dataEntregaAte, setDataEntregaAte] = useState('');
+  const carregarOrcamentos = useCallback(() => orcamentosService.listar(), []);
+  const { data: orcamentos, loading, error } = useAsyncData(carregarOrcamentos);
+
+  const orcamentosFiltrados = useMemo(() => {
+    const termo = termoCliente.trim().toLocaleLowerCase('pt-BR');
+    const filtrarStatus = statusSelecionados.length > 0 && statusSelecionados.length < STATUS_ORCAMENTO.length;
+    return [...(orcamentos ?? [])]
+      .filter((orcamento) => {
+        if (filtrarStatus && !statusSelecionados.some((status) => status === orcamento.status)) return false;
+        if (termo && !orcamento.cliente.nome.toLocaleLowerCase('pt-BR').includes(termo)) return false;
+        const entrega = orcamento.dataEntrega?.slice(0, 10);
+        if (dataEntregaDe && (!entrega || entrega < dataEntregaDe)) return false;
+        if (dataEntregaAte && (!entrega || entrega > dataEntregaAte)) return false;
+        return true;
+      })
+      .sort((a, b) => new Date(b.dataCriacao).getTime() - new Date(a.dataCriacao).getTime());
+  }, [orcamentos, statusSelecionados, termoCliente, dataEntregaDe, dataEntregaAte]);
+
+  const todosStatusSelecionados =
+    statusSelecionados.length === 0 || statusSelecionados.length === STATUS_ORCAMENTO.length;
+  const filtrosAtivos =
+    !todosStatusSelecionados || Boolean(termoCliente.trim()) || Boolean(dataEntregaDe) || Boolean(dataEntregaAte);
+  const atualizarStatus = (value: string[]) => {
+    if (value.includes(TODOS_STATUS)) {
+      setStatusSelecionados((current) =>
+        current.length === STATUS_ORCAMENTO.length ? [] : [...STATUS_ORCAMENTO],
+      );
+      return;
+    }
+    setStatusSelecionados(
+      value.filter((status): status is StatusOrcamento =>
+        STATUS_ORCAMENTO.some((option) => option === status),
+      ),
+    );
+  };
+  const abrirOrcamento = (id: number) => navigate(`/orcamentos/${id}`);
+
   return <>
-    <PageHeader title="Orcamentos" description="Crie, envie e acompanhe propostas comerciais."
-      action={<Button component={Link} to="/orcamentos/novo" variant="contained" startIcon={<AddRoundedIcon />}>Novo orcamento</Button>} />
-    {error && <Alert severity="error">{error}</Alert>}
-    <TextField select size="small" label="Status" value={status} onChange={e => setStatus(e.target.value)} sx={{ mb: 2, minWidth: 180 }}>
-      <MenuItem value="">Todos</MenuItem>{['Rascunho','Enviado','Aprovado','Recusado','Vencido'].map(s => <MenuItem key={s} value={s}>{s}</MenuItem>)}
-    </TextField>
-    {loading ? <LoadingState /> : data.length === 0 ? <EmptyState>Nenhum orçamento</EmptyState> :
-      <Paper sx={{ overflowX: 'auto' }}><Table><TableHead><TableRow><TableCell>Cliente</TableCell><TableCell>Status</TableCell><TableCell>Total</TableCell><TableCell align="right">Ações</TableCell></TableRow></TableHead>
-        <TableBody>{data.map(o => <TableRow key={o.id}><TableCell>{o.cliente.nome}</TableCell><TableCell><Chip size="small" label={o.status} color={statusColor(o.status)} /></TableCell><TableCell>{money(o.total)}</TableCell><TableCell align="right"><Button component={Link} to={`/orcamentos/${o.id}`} size="small">Visualizar</Button></TableCell></TableRow>)}</TableBody></Table></Paper>}
+    <PageHeader
+      title="Orçamentos"
+      description="Crie, envie e acompanhe propostas comerciais"
+      action={
+        <Button component={Link} to="/orcamentos/novo" variant="contained" startIcon={<AddRoundedIcon />}>
+          Novo orçamento
+        </Button>
+      }
+    />
+    <Paper elevation={1} sx={{ p: { xs: 1.5, sm: 2.5 } }}>
+      <Stack spacing={2}>
+        <Stack direction={{ xs: 'column', lg: 'row' }} spacing={1.5} alignItems={{ lg: 'center' }}>
+          <FormControl size="small" sx={{ width: { xs: '100%', lg: 220 }, flexShrink: 0 }}>
+            <InputLabel id="orcamentos-status-label">Status</InputLabel>
+            <Select
+              labelId="orcamentos-status-label"
+              multiple
+              value={statusSelecionados}
+              onChange={(event) => {
+                const value = typeof event.target.value === 'string'
+                  ? event.target.value.split(',')
+                  : event.target.value;
+                atualizarStatus(value);
+              }}
+              input={<OutlinedInput label="Status" />}
+              renderValue={(selected) =>
+                selected.length === 0 || selected.length === STATUS_ORCAMENTO.length
+                  ? 'Todos'
+                  : `${selected.length} selecionados`
+              }
+              MenuProps={{ PaperProps: { sx: { maxHeight: 360 } } }}
+            >
+              <MenuItem value={TODOS_STATUS}>
+                <Checkbox
+                  checked={todosStatusSelecionados}
+                  indeterminate={!todosStatusSelecionados && statusSelecionados.length > 0}
+                />
+                <Typography>Todos</Typography>
+              </MenuItem>
+              {STATUS_ORCAMENTO.map((status) => (
+                <MenuItem key={status} value={status}>
+                  <Checkbox checked={statusSelecionados.includes(status)} />
+                  <Typography>{status}</Typography>
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+          <TextField
+            size="small"
+            label="Nome do cliente"
+            placeholder="Buscar por nome do cliente..."
+            value={termoCliente}
+            onChange={(event) => setTermoCliente(event.target.value)}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchRoundedIcon fontSize="small" />
+                </InputAdornment>
+              ),
+            }}
+            sx={{ flex: 1, minWidth: { lg: 220 } }}
+          />
+          <Stack direction="row" spacing={1.5} sx={{ width: { xs: '100%', lg: 340 }, flexShrink: 0 }}>
+            <TextField
+              size="small"
+              type="date"
+              label="De"
+              value={dataEntregaDe}
+              onChange={(event) => setDataEntregaDe(event.target.value)}
+              InputLabelProps={{ shrink: true }}
+              fullWidth
+            />
+            <TextField
+              size="small"
+              type="date"
+              label="Até"
+              value={dataEntregaAte}
+              onChange={(event) => setDataEntregaAte(event.target.value)}
+              InputLabelProps={{ shrink: true }}
+              fullWidth
+            />
+          </Stack>
+        </Stack>
+
+        {!loading && !error && (
+          <Typography variant="body2" color="text.secondary" fontWeight={600}>
+            {orcamentosFiltrados.length} {orcamentosFiltrados.length === 1 ? 'orçamento encontrado' : 'orçamentos encontrados'}
+          </Typography>
+        )}
+
+        {loading && <LoadingState label="Carregando orçamentos..." />}
+        {!loading && error && <ErrorState message={error} />}
+        {!loading && !error && orcamentosFiltrados.length === 0 && (
+          filtrosAtivos ? (
+            <EmptyState>Nenhum orçamento encontrado para os filtros informados.</EmptyState>
+          ) : (
+            <Paper variant="outlined" sx={{ borderColor: 'divider' }}>
+              <Box sx={{ px: 2, py: 5, textAlign: 'center' }}>
+                <Typography fontWeight={700} sx={{ mb: 0.75 }}>Nenhum orçamento ainda 📝</Typography>
+                <Typography color="text.secondary">
+                  Clique em &quot;Novo orçamento&quot; para criar sua primeira proposta comercial!
+                </Typography>
+              </Box>
+            </Paper>
+          )
+        )}
+        {!loading && !error && orcamentosFiltrados.length > 0 && (
+          <Paper variant="outlined" sx={{ overflow: 'hidden', borderColor: 'divider' }}>
+            <Box
+              role="region"
+              aria-label="Tabela de orçamentos"
+              tabIndex={0}
+              sx={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}
+            >
+              <Table sx={{ minWidth: 1050 }}>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>Orçamento</TableCell>
+                    <TableCell>Data</TableCell>
+                    <TableCell>Status</TableCell>
+                    <TableCell>Cliente</TableCell>
+                    <TableCell align="right">Valor Total</TableCell>
+                    <TableCell>Entrega</TableCell>
+                    <TableCell align="center">Ações</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {orcamentosFiltrados.map((orcamento) => (
+                    <TableRow
+                      key={orcamento.id}
+                      hover
+                      tabIndex={0}
+                      aria-label={`Abrir orçamento ${orcamento.id}`}
+                      onClick={() => abrirOrcamento(orcamento.id)}
+                      onKeyDown={(event) => {
+                        if (event.target !== event.currentTarget) return;
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          abrirOrcamento(orcamento.id);
+                        }
+                      }}
+                      sx={{ cursor: 'pointer' }}
+                    >
+                      <TableCell>#{orcamento.id}</TableCell>
+                      <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDate(orcamento.dataCriacao)}</TableCell>
+                      <TableCell><OrcamentoStatusChip status={orcamento.status} /></TableCell>
+                      <TableCell>{orcamento.cliente.nome}</TableCell>
+                      <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>{formatCurrency(orcamento.total)}</TableCell>
+                      <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDate(orcamento.dataEntrega)}</TableCell>
+                      <TableCell align="center">
+                        <Stack direction="row" spacing={0.5} justifyContent="center" alignItems="center">
+                          <Tooltip title="Visualizar">
+                            <IconButton
+                              component={Link}
+                              to={`/orcamentos/${orcamento.id}`}
+                              aria-label={`Visualizar orçamento ${orcamento.id}`}
+                              size="medium"
+                              sx={{ color: '#2179fd' }}
+                              onClick={(event) => event.stopPropagation()}
+                            >
+                              <VisibilityOutlinedIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                          <Tooltip title="Editar">
+                            <IconButton
+                              component={Link}
+                              to={`/orcamentos/${orcamento.id}/editar`}
+                              aria-label={`Editar orçamento ${orcamento.id}`}
+                              size="medium"
+                              sx={{ color: '#e69500' }}
+                              onClick={(event) => event.stopPropagation()}
+                            >
+                              <EditOutlinedIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                        </Stack>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </Box>
+          </Paper>
+        )}
+      </Stack>
+    </Paper>
   </>;
 }
 
