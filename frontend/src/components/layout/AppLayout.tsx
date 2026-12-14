@@ -71,6 +71,7 @@ function NavigationContent({
             key={item.path}
             component={NavLink}
             to={item.path}
+            end={item.path === '/planner'}
             onClick={onNavigate}
             sx={{
               mb: 0.5,
@@ -167,7 +168,7 @@ export function AppLayout({ children, mostrarBarraLateral }: AppLayoutProps) {
     ] : []),
     ...(canAccessOrcamentos ? [
       { label: 'Orçamentos', path: '/orcamentos', icon: <ReceiptLongOutlinedIcon /> },
-      { label: 'Planner', path: '/orcamentos/dashboard', icon: <AssessmentOutlinedIcon /> },
+      { label: 'Planner', path: '/planner', icon: <AssessmentOutlinedIcon /> },
     ] : []),
     ...(isAdmin
       ? [{ label: 'Usuários', path: '/admin/usuarios', icon: <AdminPanelSettingsOutlinedIcon /> }]

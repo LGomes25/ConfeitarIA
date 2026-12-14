@@ -155,7 +155,8 @@ function App() {
         <Route path="/relatorios/custos-e-precos" element={<ProtectedRoute perfis={['Admin', 'Manager']}><Suspense fallback={<LoadingState />}><RelatorioCustosEPrecos /></Suspense></ProtectedRoute>} />
         <Route path="/orcamentos" element={<ProtectedRoute perfis={['Admin', 'Manager']}><Suspense fallback={<LoadingState />}><OrcamentosListaPage /></Suspense></ProtectedRoute>} />
         <Route path="/orcamentos/novo" element={<ProtectedRoute perfis={['Admin', 'Manager']}><Suspense fallback={<LoadingState />}><OrcamentoFormPage /></Suspense></ProtectedRoute>} />
-        <Route path="/orcamentos/dashboard" element={<ProtectedRoute perfis={['Admin', 'Manager']}><Suspense fallback={<LoadingState />}><OrcamentosDashboardPage /></Suspense></ProtectedRoute>} />
+        <Route path="/planner" element={<ProtectedRoute perfis={['Admin', 'Manager']}><Suspense fallback={<LoadingState />}><OrcamentosDashboardPage /></Suspense></ProtectedRoute>} />
+        <Route path="/orcamentos/dashboard" element={<Navigate to="/planner" replace />} />
         <Route path="/orcamentos/:id/editar" element={<ProtectedRoute perfis={['Admin', 'Manager']}><Suspense fallback={<LoadingState />}><OrcamentoFormPage /></Suspense></ProtectedRoute>} />
         <Route path="/orcamentos/:id" element={<ProtectedRoute perfis={['Admin', 'Manager']}><Suspense fallback={<LoadingState />}><OrcamentoDetalhePage /></Suspense></ProtectedRoute>} />
         <Route path="/pedidos/:id" element={<ProtectedRoute perfis={['Admin', 'Manager']}><Suspense fallback={<LoadingState />}><PedidoFichaPage /></Suspense></ProtectedRoute>} />

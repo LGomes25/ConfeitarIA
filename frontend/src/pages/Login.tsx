@@ -24,7 +24,7 @@ export function Login() {
       const state = location.state as { from?: { pathname?: string; search?: string } } | null;
       const perfis = sessao.usuario.perfis.map((perfil) => perfil.toLowerCase());
       const destino = perfis.includes('admin') || perfis.includes('manager')
-        ? '/orcamentos/dashboard'
+        ? '/planner'
         : perfis.includes('customer')
           ? '/'
           : state?.from?.pathname

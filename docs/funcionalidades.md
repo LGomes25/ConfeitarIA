@@ -17,7 +17,8 @@
 - ciclo de status: rascunho, enviado, aprovado, recusado e vencido;
 - conversão automática de orçamento aprovado em pedido;
 - ficha de produção e atualização de status dos pedidos;
-- planner semanal, pendências e alerta visual para entregas atrasadas;
+- planner semanal de segunda a domingo, com navegação entre semanas, dia selecionado expandido e resumo dos demais dias;
+- aba "Próximos Pedidos" com total de pedidos, status e alerta visual para entregas atrasadas;
 
 ## Usuários e acesso
 

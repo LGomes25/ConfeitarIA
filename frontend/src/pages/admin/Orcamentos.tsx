@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Chip, Grid, MenuItem, Paper, Stack, Tab, Tabs, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography, Card, CardContent } from '@mui/material';
+import { Alert, Box, Button, Card, CardActionArea, CardContent, Chip, Fade, Grid, MenuItem, Paper, Stack, Tab, Tabs, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import PrintRoundedIcon from '@mui/icons-material/PrintRounded';
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
+import ChevronLeftRoundedIcon from '@mui/icons-material/ChevronLeftRounded';
+import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { PageHeader } from '../../components/common/PageHeader';
 import { LoadingState, EmptyState } from '../../components/feedback/AsyncStates';
 import { getApiErrorMessage } from '../../services/api';
 import { orcamentosService } from '../../services/orcamentosService';
+import type { PedidoDashboard } from '../../services/orcamentosService';
 import { fase4Service } from '../../services/fase4Service';
 import type { ClienteOrcamento, Orcamento, OrcamentoRequest, ItemOrcamentoRequest } from '../../types/orcamento.types';
 import type { Produto } from '../../types/produto.types';
@@ -15,6 +18,48 @@ import type { Produto } from '../../types/produto.types';
 const money = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
 const statusColor = (status: string): 'default' | 'info' | 'success' | 'warning' | 'error' =>
   status === 'Aprovado' ? 'success' : status === 'Enviado' ? 'info' : status === 'Recusado' ? 'error' : status === 'Vencido' ? 'warning' : 'default';
+
+const startOfWeek = (date: Date) => {
+  const result = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  result.setDate(result.getDate() - ((result.getDay() + 6) % 7));
+  return result;
+};
+
+const addDays = (date: Date, amount: number) => {
+  const result = new Date(date);
+  result.setDate(result.getDate() + amount);
+  return result;
+};
+
+const dateKey = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+const formatWeekRange = (start: Date, end: Date) => {
+  const sameMonth = start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear();
+  if (sameMonth) {
+    const monthAndYear = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(end);
+    return `${start.getDate()} a ${end.getDate()} de ${monthAndYear}`;
+  }
+  const formatter = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
+  return `${formatter.format(start)} a ${formatter.format(end)}`;
+};
+
+const formatWeekRangeCompact = (start: Date, end: Date) => {
+  const sameMonth = start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear();
+  const formatter = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short' });
+  return sameMonth
+    ? `${start.getDate()}–${formatter.format(end)} ${end.getFullYear()}`
+    : `${formatter.format(start)}–${formatter.format(end)} ${end.getFullYear()}`;
+};
+
+const quantidadePedidos = (total: number) => `${total} ${total === 1 ? 'pedido' : 'pedidos'}`;
+
+const statusPedidoColor = (pedido: PedidoDashboard): 'default' | 'info' | 'success' | 'warning' | 'error' => {
+  if (pedido.atrasado) return 'error';
+  if (pedido.statusProducao === 'Entregue / Retirado' || pedido.statusProducao === 'Produzido') return 'success';
+  if (pedido.statusProducao === 'Em produção') return 'warning';
+  return 'info';
+};
 
 export function OrcamentosListaPage() {
   const [data, setData] = useState<Orcamento[]>([]);
@@ -184,28 +229,253 @@ export function OrcamentoDetalhePage() {
 export function OrcamentosDashboardPage() {
   const [tab,setTab]=useState(0);
   const [dashboard,setDashboard]=useState<Awaited<ReturnType<typeof orcamentosService.dashboard>>>();
+  const [weekStart,setWeekStart]=useState(()=>startOfWeek(new Date()));
+  const [selectedDay,setSelectedDay]=useState(()=>new Date());
   const [error,setError]=useState<string>();
   useEffect(()=>{void orcamentosService.dashboard().then(setDashboard).catch(c=>setError(getApiErrorMessage(c)))},[]);
   if(error)return <Alert severity="error">{error}</Alert>;
   if(!dashboard)return <LoadingState />;
+
+  const todayKey=dateKey(new Date());
+  const weekDays=Array.from({length:7},(_,index)=>addDays(weekStart,index));
+  const selectedKey=dateKey(selectedDay);
+  const pedidosDaSemana=(()=>{
+    const porId=new Map<number,PedidoDashboard>();
+    dashboard.semana.forEach(dia=>dia.pedidos.forEach(pedido=>porId.set(pedido.id,pedido)));
+    dashboard.pendencias.forEach(pedido=>porId.set(pedido.id,pedido));
+    return [...porId.values()].filter(pedido=>pedido.dataEntrega);
+  })();
+  const pedidosPorDia=weekDays.map(date=>{
+    const key=dateKey(date);
+    const pedidos=pedidosDaSemana.filter(pedido=>pedido.dataEntrega?.slice(0,10)===key)
+      .sort((a,b)=>(a.horaEntrega??'').localeCompare(b.horaEntrega??''));
+    return {date,key,pedidos};
+  });
+  const pedidosVisiveis=pedidosPorDia.reduce((total,dia)=>total+dia.pedidos.length,0);
+  const diaSelecionado=pedidosPorDia.find(dia=>dia.key===selectedKey) ?? pedidosPorDia[0];
+  const outrosDias=pedidosPorDia.filter(dia=>dia.key!==diaSelecionado.key);
+
+  const navegarSemana=(direcao:-1|1)=>{
+    setWeekStart(current=>addDays(current,direcao*7));
+    setSelectedDay(current=>addDays(current,direcao*7));
+  };
+  const irParaHoje=()=>{
+    const hoje=new Date();
+    setWeekStart(startOfWeek(hoje));
+    setSelectedDay(hoje);
+  };
+  const formatarDataCurta=(date:Date)=>new Intl.DateTimeFormat('pt-BR',{day:'numeric',month:'long'}).format(date);
+  const formatarDia=(date:Date)=>new Intl.DateTimeFormat('pt-BR',{weekday:'long'}).format(date);
+
   return <>
     <PageHeader title="Planner de produção" description="Acompanhe entregas e pedidos pendentes." />
-    <Tabs value={tab} onChange={(_,v)=>setTab(v)} sx={{mb:2}}><Tab label="Planner semanal"/><Tab label="Pendências"/></Tabs>
-    {tab===0 ? <Grid container spacing={2}>{dashboard.semana.map(dia=>(
-      <Grid xs={12} sm={6} md={4} lg={3} key={dia.data}><Card sx={{height:'100%'}}>
-        <CardContent><Typography fontWeight={800}>{new Date(dia.data+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'})}</Typography>
-          {dia.pedidos.length===0?<Typography variant="caption" color="text.secondary">Sem pedidos</Typography>:dia.pedidos.map(p=>
-            <Alert key={p.id} severity={p.atrasado?'error':'info'} sx={{mt:1,cursor:'pointer'}} onClick={()=>window.location.assign(`/pedidos/${p.id}`)}>
-              <b>{p.clienteNome}</b><br/>{p.statusProducao}
-            </Alert>)}</CardContent>
-      </Card></Grid>
-    ))}</Grid> :
-      <Paper sx={{overflowX:'auto'}}><Table><TableHead><TableRow><TableCell>Cliente</TableCell><TableCell>Entrega</TableCell><TableCell>Status</TableCell></TableRow></TableHead>
-        <TableBody>{dashboard.pendencias.map(p=><TableRow key={p.id} sx={p.atrasado?{bgcolor:'#ffebee'}:{}}>
-          <TableCell><Button component={Link} to={`/pedidos/${p.id}`}>{p.clienteNome}</Button></TableCell>
-          <TableCell>{p.dataEntrega?new Date(p.dataEntrega).toLocaleDateString('pt-BR'):'-'}</TableCell>
-          <TableCell><Chip size="small" label={p.statusProducao} color={p.atrasado?'error':'default'} /></TableCell>
-        </TableRow>)}</TableBody></Table></Paper>}
+    <Tabs value={tab} onChange={(_,v)=>setTab(v)} sx={{mb:1.5}}>
+      <Tab label="Planner semanal"/>
+      <Tab label="Próximos Pedidos"/>
+    </Tabs>
+    {tab===0 ? <>
+      <Paper
+        sx={{
+          mb: 2,
+          p: { xs: 1.5, sm: 2 },
+          border: '1px solid #f0e7e0',
+          borderRadius: 3,
+        }}
+      >
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: { xs: '1fr auto', lg: '1fr auto 1fr' },
+            gridTemplateRows: { xs: 'auto auto', lg: 'auto' },
+            alignItems: 'center',
+            columnGap: { xs: 0.5, lg: 2 },
+            rowGap: { xs: 1, lg: 0 },
+          }}
+        >
+          <Button
+            startIcon={<ChevronLeftRoundedIcon/>}
+            onClick={()=>navegarSemana(-1)}
+            aria-label="Semana anterior"
+            sx={{gridColumn:{xs:'1',lg:'1'},gridRow:{xs:'2',lg:'1'},justifySelf:'start',minWidth:0,whiteSpace:'nowrap'}}
+          >
+            <Box component="span" sx={{display:{xs:'none',lg:'inline'}}}>Semana Anterior</Box>
+            <Box component="span" sx={{display:{xs:'inline',lg:'none'}}}>Anterior</Box>
+          </Button>
+          <Typography
+            variant="h6"
+            textAlign="center"
+            sx={{
+              gridColumn: { xs: '1 / -1', lg: '2' },
+              gridRow: { xs: '1', lg: '1' },
+              fontSize: { xs: '0.85rem', lg: '1.15rem' },
+              fontWeight: 700,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <Box component="span" sx={{display:{xs:'none',lg:'inline'}}}>
+              {formatWeekRange(weekStart,addDays(weekStart,6))}
+            </Box>
+            <Box component="span" sx={{display:{xs:'inline',lg:'none'}}}>
+              {formatWeekRangeCompact(weekStart,addDays(weekStart,6))}
+            </Box>
+            {' — '}{quantidadePedidos(pedidosVisiveis)}
+          </Typography>
+          <Stack
+            direction="row"
+            spacing={{xs:0.5,lg:1}}
+            alignItems="center"
+            sx={{gridColumn:{xs:'2',lg:'3'},gridRow:{xs:'2',lg:'1'},justifySelf:'end'}}
+          >
+            <Button
+              variant="contained"
+              onClick={irParaHoje}
+              size="small"
+              sx={{fontWeight:700,whiteSpace:'nowrap',minWidth:{xs:52,lg:64}}}
+            >
+              Hoje
+            </Button>
+            <Button
+              endIcon={<ChevronRightRoundedIcon/>}
+              onClick={()=>navegarSemana(1)}
+              aria-label="Próxima semana"
+              sx={{minWidth:0,whiteSpace:'nowrap',px:{xs:0.75,lg:2}}}
+            >
+              <Box component="span" sx={{display:{xs:'none',lg:'inline'}}}>Próxima Semana</Box>
+              <Box component="span" sx={{display:{xs:'inline',lg:'none'}}}>Próxima</Box>
+            </Button>
+          </Stack>
+        </Box>
+      </Paper>
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 7fr) minmax(0, 5fr)' },
+          gap: { xs: 2, md: 2.5 },
+          alignItems: 'stretch',
+        }}
+      >
+        <Box sx={{display:'flex',minWidth:0}}>
+          <Fade in key={diaSelecionado.key} timeout={220} style={{width:'100%',height:'100%'}}>
+            <Card
+              variant="outlined"
+              elevation={0}
+              sx={{
+                minHeight: 220,
+                width: '100%',
+                height: '100%',
+                borderColor: diaSelecionado.key===todayKey?'#e7b6c6':'#f0e7e0',
+                borderRadius: 3,
+                boxShadow: diaSelecionado.key===todayKey?'0 4px 18px rgba(183, 91, 125, 0.10)':'none',
+                transition:'box-shadow 220ms ease, border-color 220ms ease',
+              }}
+            >
+              <CardContent sx={{p:{xs:2,sm:3},'&:last-child':{pb:{xs:2,sm:3}}}}>
+                <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1} sx={{mb:2}}>
+                  <Box>
+                    <Typography variant="h5" fontWeight={800} sx={{textTransform:'capitalize'}}>
+                      {formatarDia(diaSelecionado.date)}
+                    </Typography>
+                    <Typography color="text.secondary">{formatarDataCurta(diaSelecionado.date)}</Typography>
+                  </Box>
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    {diaSelecionado.key===todayKey&&<Chip size="small" label="Hoje" color="primary" variant="outlined"/>}
+                    <Chip size="small" label={quantidadePedidos(diaSelecionado.pedidos.length)}/>
+                  </Stack>
+                </Stack>
+                {diaSelecionado.pedidos.length===0
+                  ? <Typography color="text.secondary" sx={{py:3,textAlign:'center'}}>Nenhum pedido programado para este dia.</Typography>
+                  : <Stack spacing={1.5}>
+                    {diaSelecionado.pedidos.map(pedido=>
+                      <CardActionArea
+                        key={pedido.id}
+                        component={Link}
+                        to={`/pedidos/${pedido.id}`}
+                        sx={{
+                          bgcolor:pedido.atrasado?'#fff8f8':'#fff',
+                          borderRadius:2,
+                          transition:'background-color 180ms ease',
+                          '&:hover':{bgcolor:pedido.atrasado?'#fff0f0':'#fff9fb'},
+                        }}
+                      >
+                        <Box sx={{p:{xs:1.75,sm:2.25}}}>
+                          <Stack direction={{xs:'column',sm:'row'}} justifyContent="space-between" alignItems={{xs:'flex-start',sm:'center'}} spacing={1}>
+                            <Box>
+                              <Typography fontWeight={750}>{pedido.clienteNome||`Pedido #${pedido.id}`}</Typography>
+                              <Typography variant="body2" color="text.secondary">
+                                {pedido.horaEntrega?`Entrega às ${pedido.horaEntrega.slice(0,5)}`:'Horário não informado'}
+                                {pedido.tipoEntrega?` · ${pedido.tipoEntrega}`:''}
+                              </Typography>
+                            </Box>
+                            <Chip size="small" label={pedido.statusProducao} color={statusPedidoColor(pedido)}/>
+                          </Stack>
+                        </Box>
+                      </CardActionArea>
+                    )}
+                  </Stack>}
+              </CardContent>
+            </Card>
+          </Fade>
+        </Box>
+        <Box sx={{display:'flex',minWidth:0}}>
+          <Stack spacing={1.5} sx={{width:'100%',height:'100%',justifyContent:'space-between'}}>
+            {outrosDias.map(dia=>{
+              const hoje=dia.key===todayKey;
+              return <Card
+                key={dia.key}
+                variant="outlined"
+                sx={{
+                  borderColor:hoje?'#e7b6c6':'#f0e7e0',
+                  borderRadius:2.5,
+                  bgcolor:hoje?'#fff9fb':'background.paper',
+                  transition:'transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease',
+                  '&:hover':{transform:'translateX(3px)',boxShadow:1,borderColor:'primary.light'},
+                }}
+              >
+                <CardActionArea onClick={()=>setSelectedDay(dia.date)} sx={{p:{xs:1.75,sm:2}}}>
+                  <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
+                    <Box>
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <Typography fontWeight={750} sx={{textTransform:'capitalize'}}>{formatarDia(dia.date)}</Typography>
+                        {hoje&&<Chip size="small" label="Hoje" color="primary" variant="outlined"/>}
+                      </Stack>
+                      <Typography variant="body2" color="text.secondary">{formatarDataCurta(dia.date)}</Typography>
+                    </Box>
+                    <Typography variant="body2" fontWeight={700} color="text.secondary" sx={{whiteSpace:'nowrap'}}>
+                      {quantidadePedidos(dia.pedidos.length)}
+                    </Typography>
+                  </Stack>
+                </CardActionArea>
+              </Card>;
+            })}
+          </Stack>
+        </Box>
+      </Box>
+    </> :
+      <>
+        <Paper sx={{p:2,mb:2,border:'1px solid #f0e7e0',borderRadius:3}}>
+          <Typography fontWeight={700}>Pedidos nos próximos dias: {dashboard.pendencias.length}</Typography>
+        </Paper>
+        <Paper sx={{border:'1px solid #f0e7e0',borderRadius:3}}>
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{display:{xs:'block',sm:'none'},px:2,pt:1.5}}
+          >
+            Deslize a tabela para ver todas as colunas.
+          </Typography>
+          <Box role="region" aria-label="Tabela de próximos pedidos" tabIndex={0} sx={{overflowX:'auto',WebkitOverflowScrolling:'touch'}}>
+          <Table sx={{minWidth:520}}><TableHead><TableRow><TableCell>Cliente</TableCell><TableCell>Entrega</TableCell><TableCell>Status</TableCell></TableRow></TableHead>
+            <TableBody>{dashboard.pendencias.map(p=><TableRow key={p.id} sx={p.atrasado?{bgcolor:'#fff5f5'}:{}}>
+              <TableCell><Button component={Link} to={`/pedidos/${p.id}`}>{p.clienteNome}</Button></TableCell>
+              <TableCell>{p.dataEntrega?new Date(`${p.dataEntrega.slice(0,10)}T12:00:00`).toLocaleDateString('pt-BR'):'-'}</TableCell>
+              <TableCell><Chip size="small" label={p.statusProducao} color={statusPedidoColor(p)} /></TableCell>
+            </TableRow>)}
+            {dashboard.pendencias.length===0&&<TableRow><TableCell colSpan={3}><Typography color="text.secondary" textAlign="center" sx={{py:2}}>Nenhum pedido agendado para os próximos dias 🎉</Typography></TableCell></TableRow>}
+            </TableBody>
+          </Table>
+          </Box>
+        </Paper>
+      </>}
   </>;
 }
 
@@ -222,7 +492,7 @@ export function PedidoFichaPage() {
   if(error)return <Alert severity="error">{error}</Alert>;
   if(!pedido||!orcamento)return <LoadingState />;
   return <>
-    <Button component={Link} to="/orcamentos/dashboard" startIcon={<ArrowBackRoundedIcon />} sx={{mb:2}}>Voltar ao planner</Button>
+    <Button component={Link} to="/planner" startIcon={<ArrowBackRoundedIcon />} sx={{mb:2}}>Voltar ao planner</Button>
     <PageHeader title={`Ficha de produção — Pedido #${pedido.id}`} description={`Orçamento #${orcamento.id} • ${orcamento.cliente.nome}`} />
     <Stack spacing={2}>
       <Paper sx={{p:3}}><Typography><b>Entrega:</b> {orcamento.tipoEntrega} {orcamento.dataEntrega?`— ${new Date(orcamento.dataEntrega).toLocaleDateString('pt-BR')}`:''}</Typography>{orcamento.enderecoEntrega&&<Typography><b>Endereço:</b> {orcamento.enderecoEntrega}</Typography>}</Paper>
