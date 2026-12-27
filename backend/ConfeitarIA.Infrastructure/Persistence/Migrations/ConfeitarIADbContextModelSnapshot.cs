@@ -261,6 +261,9 @@ namespace ConfeitarIA.Infrastructure.Persistence.Migrations
                     b.Property<bool>("Excluido")
                         .HasColumnType("boolean");
 
+                    b.Property<int?>("InsumoId")
+                        .HasColumnType("integer");
+
                     b.Property<int>("OrcamentoId")
                         .HasColumnType("integer");
 

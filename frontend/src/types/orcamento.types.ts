@@ -30,6 +30,7 @@ export interface ItemOrcamento {
   produtoId?: number | null;
   receitaId?: number | null;
   componenteId?: number | null;
+  insumoId?: number | null;
   descricao: string;
   quantidade: number;
   valorUnitario: number;
@@ -84,6 +85,7 @@ export interface ItemOrcamentoRequest {
   produtoId?: number;
   receitaId?: number;
   componenteId?: number;
+  insumoId?: number;
   descricao: string;
   quantidade: number;
   valorUnitario: number;

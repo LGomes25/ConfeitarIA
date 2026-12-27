@@ -79,6 +79,8 @@ O cadastro público aceita email e telefone opcionais, mas exige ao menos um dos
 | `GET` | `/api/produtos/{id}/precificacao/historico` | consultar histórico |
 | `GET` | `/api/produtos/{id}/composicao-custo` | consultar composição de custo |
 
+O DTO interno de produto inclui `precoVendaFinal` para uso administrativo no orçamento. O DTO público (`/publico`) não inclui preço nem dados de precificação.
+
 ## Perfil, usuários e relatórios
 
 | Método | Rota | Finalidade |
@@ -117,3 +119,5 @@ Todos os endpoints desta seção exigem perfil `Admin` ou `Manager`.
 | `GET` | `/api/orcamentos/dashboard` | dados do planner semanal e pendências |
 
 O `POST /api/clientes-orcamento` recebe `nome`, `telefone`, `email`, `endereco` e `apelido` opcionais (campos opcionais vazios são enviados como `null`). Retorna `{ cliente, jaCadastrado, mensagem }`; em caso de correspondência, verifica telefone antes de email, não mescla dados e informa qual campo encontrou. O apelido é um dado interno: aparece apenas nos endpoints administrativos desta seção, não é incluído no perfil/autenticação do cliente e não deve ser usado em documentos impressos ou notificações. O campo `cliente.endereco` contém apenas o endereço do tipo `Entrega`. O `POST /api/orcamentos` recebe `customerId` e pode receber também `clienteId`, que deve corresponder ao vínculo daquele usuário.
+
+Cada item de orçamento conserva descrição, quantidade e valor unitário como snapshot; a quantidade aceita pela API deve ser um inteiro maior ou igual a 1. `tipoReferencia` pode ser `Produto`, `Insumo` ou `Extra`; `insumoId` é opcional e identifica a seleção de insumo para permitir a edição administrativa, sem substituir o snapshot de descrição e valor. O preço final de produto é copiado ao adicionar o produto e não acompanha alterações posteriores no cadastro.

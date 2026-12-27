@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Alert, Autocomplete, Box, Button, Card, CardActionArea, CardContent, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Fade, FormControl, FormLabel, Grid, InputAdornment, InputLabel, MenuItem, OutlinedInput, Paper, Select, Stack, Tab, Tabs, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography, IconButton } from '@mui/material';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
+import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
+import KeyboardArrowDownRoundedIcon from '@mui/icons-material/KeyboardArrowDownRounded';
+import KeyboardArrowUpRoundedIcon from '@mui/icons-material/KeyboardArrowUpRounded';
 import PrintRoundedIcon from '@mui/icons-material/PrintRounded';
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
 import ChevronLeftRoundedIcon from '@mui/icons-material/ChevronLeftRounded';
@@ -16,6 +19,7 @@ import { getApiErrorMessage } from '../../services/api';
 import { orcamentosService } from '../../services/orcamentosService';
 import type { PedidoDashboard } from '../../services/orcamentosService';
 import { fase4Service } from '../../services/fase4Service';
+import { insumosService } from '../../services/insumosService';
 import type {
   ClienteOrcamento,
   ClienteOrcamentoRequest,
@@ -24,6 +28,7 @@ import type {
   ItemOrcamentoRequest,
 } from '../../types/orcamento.types';
 import type { Produto } from '../../types/produto.types';
+import type { Insumo } from '../../types/insumo';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { formatCurrency, formatDate } from '../../utils/format';
 
@@ -149,6 +154,183 @@ const formatWeekRangeCompact = (start: Date, end: Date) => {
     ? `${start.getDate()}–${formatter.format(end)} ${end.getFullYear()}`
     : `${formatter.format(start)}–${formatter.format(end)} ${end.getFullYear()}`;
 };
+
+const pedidoGridColumns = 'minmax(260px, 1.7fr) minmax(130px, 0.8fr) minmax(155px, 0.9fr) minmax(150px, 0.9fr) 48px';
+
+type ItemOrcamentoDraft = Omit<ItemOrcamentoRequest, 'valorUnitario'> & {
+  valorUnitario: number | '';
+};
+
+const arredondarCentavos = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
+const formatarValorMonetario = (value: number) =>
+  new Intl.NumberFormat('pt-BR', { minimumFractionDigits:2, maximumFractionDigits:2 })
+    .format(arredondarCentavos(value));
+const calcularSubtotalItem = (item: Pick<ItemOrcamentoDraft, 'quantidade' | 'valorUnitario'>) =>
+  arredondarCentavos(item.quantidade * arredondarCentavos(Number(item.valorUnitario) || 0));
+
+function QuantidadeInteiraPedido({
+  value,
+  onChange,
+  ariaLabel,
+}: {
+  value: number;
+  onChange: (value: number) => void;
+  ariaLabel: string;
+}) {
+  const [text, setText] = useState(String(value));
+
+  useEffect(() => {
+    setText(String(value));
+  }, [value]);
+
+  const handleChange = (raw: string) => {
+    if (raw === '') {
+      setText('');
+      return;
+    }
+    if (!/^\d+$/.test(raw)) return;
+    const nextValue = Number(raw);
+    if (!Number.isSafeInteger(nextValue) || nextValue < 1) return;
+    setText(raw);
+    onChange(nextValue);
+  };
+
+  const step = (amount: number) => {
+    const current = Number(text);
+    const base = Number.isSafeInteger(current) && current >= 1 ? current : Math.max(1, Math.round(value));
+    const nextValue = Math.max(1, base + amount);
+    setText(String(nextValue));
+    onChange(nextValue);
+  };
+
+  return (
+    <TextField
+      fullWidth
+      size="small"
+      type="number"
+      value={text}
+      onChange={event => handleChange(event.target.value)}
+      onBlur={() => {
+        if (text === '' || !Number.isSafeInteger(Number(text)) || Number(text) < 1) {
+          setText(String(value));
+        }
+      }}
+      inputProps={{ min:1, step:1, inputMode:'numeric', 'aria-label':ariaLabel }}
+      InputProps={{
+        endAdornment: (
+          <InputAdornment position="end" sx={{ ml:0.25 }}>
+            <Box
+              className="pedido-quantidade-stepper"
+              sx={{
+                display:'flex',
+                flexDirection:'column',
+                height:32,
+                justifyContent:'center',
+                opacity:0,
+                pointerEvents:'none',
+                transition:'opacity 120ms ease',
+              }}
+            >
+              <IconButton
+                size="small"
+                aria-label={`Aumentar ${ariaLabel}`}
+                onClick={() => step(1)}
+                onMouseDown={event => event.preventDefault()}
+                sx={{ p:0, height:15, width:22 }}
+              >
+                <KeyboardArrowUpRoundedIcon sx={{ fontSize:16 }} />
+              </IconButton>
+              <IconButton
+                size="small"
+                aria-label={`Diminuir ${ariaLabel}`}
+                onClick={() => step(-1)}
+                disabled={Number.isSafeInteger(value) && value <= 1}
+                onMouseDown={event => event.preventDefault()}
+                sx={{ p:0, height:15, width:22 }}
+              >
+                <KeyboardArrowDownRoundedIcon sx={{ fontSize:16 }} />
+              </IconButton>
+            </Box>
+          </InputAdornment>
+        ),
+      }}
+      sx={{
+        '& .pedido-quantidade-stepper': { pointerEvents:'none' },
+        '&:hover .pedido-quantidade-stepper, &:focus-within .pedido-quantidade-stepper': {
+          opacity:1,
+          pointerEvents:'auto',
+        },
+        '& .MuiOutlinedInput-input': { textAlign:'center' },
+        '& input::-webkit-outer-spin-button, & input::-webkit-inner-spin-button': {
+          WebkitAppearance:'none',
+          margin:0,
+        },
+        '& input[type=number]': { MozAppearance:'textfield' },
+      }}
+    />
+  );
+}
+
+function ValorUnitarioPedido({
+  value,
+  onChange,
+  ariaLabel,
+}: {
+  value: number | '';
+  onChange: (value: number | '') => void;
+  ariaLabel: string;
+}) {
+  const [emEdicao, setEmEdicao] = useState(false);
+  const valorFormatado = value === '' ? '' : formatarValorMonetario(value);
+  const [texto, setTexto] = useState(valorFormatado);
+
+  useEffect(() => {
+    if (!emEdicao) setTexto(valorFormatado);
+  }, [emEdicao, valorFormatado]);
+
+  const handleChange = (raw: string) => {
+    if (!/^\d*(?:[.,]\d{0,2})?$/.test(raw)) return;
+    setTexto(raw);
+    if (raw === '' || raw === ',' || raw === '.') {
+      onChange('');
+      return;
+    }
+    const parsed = Number(raw.replace(',', '.'));
+    if (Number.isFinite(parsed)) onChange(arredondarCentavos(parsed));
+  };
+
+  const handleBlur = () => {
+    setEmEdicao(false);
+    if (texto === '' || texto === ',' || texto === '.') {
+      setTexto('');
+      onChange('');
+      return;
+    }
+    const parsed = Number(texto.replace(',', '.'));
+    if (!Number.isFinite(parsed)) return;
+    const rounded = arredondarCentavos(parsed);
+    setTexto(formatarValorMonetario(rounded));
+    onChange(rounded);
+  };
+
+  return (
+    <TextField
+      fullWidth
+      size="small"
+      type="text"
+      value={texto}
+      onFocus={() => {
+        setEmEdicao(true);
+        setTexto(valorFormatado);
+      }}
+      onChange={event => handleChange(event.target.value)}
+      onBlur={handleBlur}
+      inputProps={{ inputMode:'decimal', 'aria-label':ariaLabel }}
+      InputProps={{ startAdornment:<InputAdornment position="start">R$</InputAdornment> }}
+      sx={{ '& .MuiOutlinedInput-input': { textAlign:'right' } }}
+    />
+  );
+}
 
 const quantidadePedidos = (total: number) => `${total} ${total === 1 ? 'pedido' : 'pedidos'}`;
 
@@ -401,6 +583,7 @@ export function OrcamentoFormPage() {
   const navigate = useNavigate();
   const [clientes, setClientes] = useState<ClienteOrcamento[]>([]);
   const [produtos, setProdutos] = useState<Produto[]>([]);
+  const [insumos, setInsumos] = useState<Insumo[]>([]);
   const [clienteSelecionado, setClienteSelecionado] = useState<ClienteOrcamento | null>(null);
   const [dadosFormularioLoading, setDadosFormularioLoading] = useState(true);
   const [dadosFormularioError, setDadosFormularioError] = useState<string>();
@@ -424,7 +607,7 @@ export function OrcamentoFormPage() {
   const [validade, setValidade] = useState('10');
   const [valorVista, setValorVista] = useState('0');
   const [valorCartao, setValorCartao] = useState('');
-  const [itens, setItens] = useState<ItemOrcamentoRequest[]>([]);
+  const [itens, setItens] = useState<ItemOrcamentoDraft[]>([]);
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
 
@@ -433,8 +616,9 @@ export function OrcamentoFormPage() {
     Promise.all([
       orcamentosService.listarClientes(),
       fase4Service.listarProdutos({ status: 'ativos' }),
+      insumosService.listar('ativos'),
     ])
-      .then(([clientesResult, produtosResult]) => {
+      .then(([clientesResult, produtosResult, insumosResult]) => {
         if (!Array.isArray(clientesResult) || clientesResult.some((cliente) => !clienteEstaCompleto(cliente))) {
           throw new Error('A lista de clientes retornou dados incompletos.');
         }
@@ -443,9 +627,15 @@ export function OrcamentoFormPage() {
         )) {
           throw new Error('A lista de produtos retornou dados incompletos.');
         }
+        if (!Array.isArray(insumosResult) || insumosResult.some((insumo) =>
+          !insumo || !Number.isInteger(insumo.id) || !insumo.nome?.trim(),
+        )) {
+          throw new Error('A lista de insumos retornou dados incompletos.');
+        }
         if (!active) return;
         setClientes(clientesResult);
         setProdutos(produtosResult);
+        setInsumos(insumosResult);
       })
       .catch((cause: unknown) => {
         if (!active) return;
@@ -482,9 +672,10 @@ export function OrcamentoFormPage() {
         produtoId: item.produtoId ?? undefined,
         receitaId: item.receitaId ?? undefined,
         componenteId: item.componenteId ?? undefined,
+        insumoId: item.insumoId ?? undefined,
         descricao: item.descricao,
         quantidade: item.quantidade,
-        valorUnitario: item.valorUnitario,
+        valorUnitario: arredondarCentavos(item.valorUnitario),
       })));
     }).catch((cause: unknown) => {
       if (!active) return;
@@ -499,8 +690,38 @@ export function OrcamentoFormPage() {
 
   const addProduto = (produtoId: number) => {
     const p = produtos.find(x => x.id === produtoId);
-    if (p) setItens(c => [...c, { tipoReferencia:'Produto', produtoId, descricao:p.nomePublico, quantidade:1, valorUnitario:0 }]);
+    if (!p) return;
+    const precoVendaFinal = p.precoVendaFinal;
+    if (precoVendaFinal == null) {
+      setError(`O produto "${p.nomePublico}" não possui preço final cadastrado.`);
+      return;
+    }
+    setError(undefined);
+    setItens(c => [...c, {
+      tipoReferencia: 'Produto',
+      produtoId,
+      descricao: p.nomePublico,
+      quantidade: 1,
+      valorUnitario: arredondarCentavos(precoVendaFinal),
+    }]);
   };
+  const addInsumo = (insumoId: number) => {
+    const insumo = insumos.find(item => item.id === insumoId);
+    if (!insumo) return;
+    const valorUnitario = insumo.custoUnitario ?? insumo.valorUnitarioAtual;
+    setError(undefined);
+    setItens(current => [...current, {
+      tipoReferencia: 'Insumo',
+      insumoId,
+      descricao: insumo.nome,
+      quantidade: 1,
+      valorUnitario: valorUnitario == null ? '' : arredondarCentavos(Number(valorUnitario)),
+    }]);
+  };
+  const atualizarItem = (index: number, patch: Partial<ItemOrcamentoDraft>) =>
+    setItens(current => current.map((item, currentIndex) =>
+      currentIndex === index ? { ...item, ...patch } : item,
+    ));
   const abrirCadastroCliente = () => {
     setClienteEmEdicaoId(null);
     setNomeCliente('');
@@ -604,6 +825,13 @@ export function OrcamentoFormPage() {
       }
       if (status === 'Enviado' && !validade.trim()) throw new Error('Informe a validade antes de enviar o orçamento.');
       if (tipoEntrega === 'Entrega' && !enderecoEntrega.trim()) throw new Error('Informe o endereço de entrega.');
+      if (itens.some(item => item.valorUnitario === '')) throw new Error('Informe o valor unitário de todos os itens.');
+      if (itens.some(item => !Number.isSafeInteger(item.quantidade) || item.quantidade < 1)) {
+        throw new Error('As quantidades devem ser números inteiros a partir de 1.');
+      }
+      if (itens.some(item => item.tipoReferencia === 'Insumo' && !item.insumoId)) {
+        throw new Error('Selecione um insumo cadastrado para cada item deste tipo.');
+      }
       const payload: OrcamentoRequest = {
         clienteId:clienteSelecionado.clienteOrcamentoId ?? undefined,
         customerId:clienteSelecionado.id,
@@ -611,14 +839,18 @@ export function OrcamentoFormPage() {
         tipoEntrega,
         enderecoEntrega:enderecoEntrega || undefined,
         dataEntrega:dataEntrega || undefined, horaEntrega:horaEntrega || undefined, validadeDias:validade.trim()?Number(validade):undefined,
-        valorVista:Number(valorVista), valorCartao:valorCartao===''?undefined:Number(valorCartao), itens };
+        valorVista:Number(valorVista), valorCartao:valorCartao===''?undefined:Number(valorCartao),
+        itens: itens.map(item => ({
+          ...item,
+          valorUnitario: arredondarCentavos(Number(item.valorUnitario)),
+        })) };
       const result = await orcamentosService.salvar(payload, id ? Number(id) : undefined);
       if (status === 'Enviado') await orcamentosService.alterarStatus(result.id, 'Enviado');
       navigate(`/orcamentos/${result.id}`);
     } catch(c) { setError(c instanceof Error ? c.message : getApiErrorMessage(c)); }
     finally { setSaving(false); }
   };
-  const total = itens.reduce((sum, i) => sum + i.quantidade*i.valorUnitario, 0);
+  const total = arredondarCentavos(itens.reduce((sum, item) => sum + calcularSubtotalItem(item), 0));
   const clienteBloqueado = !clienteSelecionado || Boolean(dadosFormularioError) || dadosFormularioLoading || orcamentoLoading;
   const clientesDisponiveis = clienteSelecionado && !clientes.some((cliente) => cliente.id === clienteSelecionado.id)
     ? [clienteSelecionado, ...clientes]
@@ -703,7 +935,7 @@ export function OrcamentoFormPage() {
               noOptionsText="Nenhum cliente encontrado"
             />
           </Box>
-          {dadosFormularioLoading && <LoadingState label="Carregando clientes e produtos..." />}
+          {dadosFormularioLoading && <LoadingState label="Carregando clientes, produtos e insumos..." />}
           {orcamentoLoading && <LoadingState label="Carregando orçamento..." />}
           {!clienteSelecionado && !dadosFormularioLoading && !dadosFormularioError && (
             <Alert severity="info">Selecione ou cadastre um cliente para liberar as demais etapas.</Alert>
@@ -739,21 +971,168 @@ export function OrcamentoFormPage() {
           )}
         </Stack>
       </Paper>
-      <Paper sx={{ p:3 }}>
-        <Typography variant="h6" sx={{ mb:2 }}>2. Itens</Typography>
+      <Paper sx={{ p:{ xs:1.5, sm:3 } }}>
+        <Typography variant="h6" sx={{ mb:2 }}>2. Pedido</Typography>
         {!clienteSelecionado && <Alert severity="info" sx={{ mb:2 }}>Selecione um cliente para prosseguir.</Alert>}
         <fieldset disabled={clienteBloqueado || saving} style={{ border:0, margin:0, minWidth:0, padding:0, opacity:clienteBloqueado ? 0.55 : 1 }}>
-          <Stack direction={{xs:'column',sm:'row'}} spacing={1} sx={{ mb:2 }}>
-            <TextField select size="small" label="Adicionar produto" value="" onChange={e=>addProduto(Number(e.target.value))} sx={{ minWidth:220 }}>{produtos.map(p=><MenuItem key={p.id} value={p.id}>{p.nomePublico}</MenuItem>)}</TextField>
-            <Button variant="outlined" onClick={()=>setItens(c=>[...c,{tipoReferencia:'Extra',descricao:'',quantidade:1,valorUnitario:0}])}>Adicionar item extra</Button>
+          <Box sx={{ overflowX:{ xs:'auto', sm:'visible' }, mb:2 }}>
+            <Stack
+              direction="row"
+              spacing={1.5}
+              alignItems="center"
+              sx={{ minWidth:{ xs:700, sm:0 }, width:'100%' }}
+            >
+              <TextField
+                select
+                fullWidth
+                size="small"
+                label="Adicionar Produto"
+                value=""
+                onChange={event => addProduto(Number(event.target.value))}
+                sx={{ flex:'1 1 0', minWidth:0 }}
+              >
+                {produtos.map(produto => (
+                  <MenuItem key={produto.id} value={produto.id}>
+                    {produto.nomePublico}
+                    {produto.precoVendaFinal == null ? ' — preço não cadastrado' : ''}
+                  </MenuItem>
+                ))}
+              </TextField>
+              <TextField
+                select
+                fullWidth
+                size="small"
+                label="Adicionar Insumo"
+                value=""
+                onChange={event => addInsumo(Number(event.target.value))}
+                sx={{ flex:'1 1 0', minWidth:0 }}
+              >
+                {insumos.map(insumo => (
+                  <MenuItem key={insumo.id} value={insumo.id}>
+                    {insumo.nome} ({insumo.unidadeMedida})
+                  </MenuItem>
+                ))}
+              </TextField>
+              <Button
+                variant="outlined"
+                startIcon={<AddRoundedIcon />}
+                sx={{ flex:'1 1 0', minWidth:0, whiteSpace:'nowrap', height:40 }}
+                onClick={() => setItens(current => [...current, {
+                  tipoReferencia: 'Extra',
+                  descricao: '',
+                  quantidade: 1,
+                  valorUnitario: '',
+                }])}
+              >
+                Adicionar Item Extra
+              </Button>
+            </Stack>
+          </Box>
+          <Box sx={{ overflowX:'auto', pb:0.5 }}>
+            <Box sx={{ minWidth:790 }}>
+              <Box
+                sx={{
+                  gridTemplateColumns:pedidoGridColumns,
+                  display:'grid',
+                  gap:1.5,
+                  px:1,
+                  py:1,
+                  bgcolor:'action.hover',
+                  borderRadius:1,
+                }}
+              >
+                <Typography variant="subtitle2">Descrição</Typography>
+                <Typography variant="subtitle2" align="center">Quantidade</Typography>
+                <Typography variant="subtitle2" align="right">Valor Unitário</Typography>
+                <Typography variant="subtitle2" align="right">Subtotal</Typography>
+                <Box />
+              </Box>
+              <Stack spacing={0}>
+                {itens.map((item, index) => {
+                  const produto = item.tipoReferencia === 'Produto';
+                  const subtotal = calcularSubtotalItem(item);
+                  return (
+                    <Box
+                      key={`${item.tipoReferencia}-${item.produtoId ?? item.insumoId ?? index}-${index}`}
+                      role="group"
+                      aria-label={`Item do pedido ${index + 1}`}
+                      sx={{
+                        display:'grid',
+                        gridTemplateColumns:pedidoGridColumns,
+                        gap:1.5,
+                        alignItems:'center',
+                        px:1,
+                        py:1,
+                        borderBottom:'1px solid',
+                        borderColor:'divider',
+                        minWidth:0,
+                      }}
+                    >
+                      <TextField
+                        fullWidth
+                        size="small"
+                        value={item.descricao}
+                        onChange={event => atualizarItem(index, { descricao:event.target.value })}
+                        InputProps={{ readOnly:produto }}
+                        inputProps={{ 'aria-label':`Descrição do item ${index + 1}` }}
+                      />
+                      <QuantidadeInteiraPedido
+                        value={item.quantidade}
+                        onChange={quantidade => atualizarItem(index, { quantidade })}
+                        ariaLabel={`Quantidade do item ${index + 1}`}
+                      />
+                      {produto ? (
+                        <TextField
+                          fullWidth
+                          size="small"
+                          value={formatarValorMonetario(Number(item.valorUnitario) || 0)}
+                          InputProps={{
+                            readOnly:true,
+                            startAdornment:<InputAdornment position="start">R$</InputAdornment>,
+                          }}
+                          inputProps={{ 'aria-label':`Valor unitário do item ${index + 1}` }}
+                          sx={{ '& .MuiOutlinedInput-input': { textAlign:'right' } }}
+                        />
+                      ) : (
+                        <ValorUnitarioPedido
+                          value={item.valorUnitario}
+                          onChange={valorUnitario => atualizarItem(index, { valorUnitario })}
+                          ariaLabel={`Valor unitário do item ${index + 1}`}
+                        />
+                      )}
+                      <TextField
+                        fullWidth
+                        size="small"
+                        value={formatCurrency(subtotal)}
+                        InputProps={{ readOnly:true }}
+                        inputProps={{ 'aria-label':`Subtotal do item ${index + 1}` }}
+                        sx={{
+                          '& .MuiOutlinedInput-root': {
+                            bgcolor:'action.hover',
+                            '& fieldset': { borderColor:'divider' },
+                          },
+                          '& .MuiOutlinedInput-input': { textAlign:'right', fontWeight:600 },
+                        }}
+                      />
+                      <IconButton
+                        aria-label={`Remover item ${index + 1}`}
+                        color="error"
+                        onClick={() => setItens(current => current.filter((_, currentIndex) => currentIndex !== index))}
+                        sx={{ justifySelf:'end', alignSelf:'center' }}
+                      >
+                        <DeleteOutlineRoundedIcon />
+                      </IconButton>
+                    </Box>
+                  );
+                })}
+              </Stack>
+            </Box>
+          </Box>
+          <Stack direction="row" justifyContent="flex-end" sx={{ pt:2, textAlign:'right' }}>
+            <Typography variant="h6" fontWeight={800} sx={{ fontSize:{ xs:'1.1rem', sm:'1.25rem' } }}>
+              Total: {formatCurrency(total)}
+            </Typography>
           </Stack>
-          {itens.map((item,index)=><Grid container spacing={1} key={index} sx={{ mb:1 }}>
-            <Grid xs={12}><TextField fullWidth size="small" label="Descrição" value={item.descricao} onChange={e=>setItens(c=>c.map((x,i)=>i===index?{...x,descricao:e.target.value}:x))}/></Grid>
-            <Grid xs={6}><TextField fullWidth size="small" type="number" label="Qtd." value={item.quantidade} onChange={e=>setItens(c=>c.map((x,i)=>i===index?{...x,quantidade:Number(e.target.value)}:x))}/></Grid>
-            <Grid xs={6}><TextField fullWidth size="small" type="number" label="Valor" value={item.valorUnitario} onChange={e=>setItens(c=>c.map((x,i)=>i===index?{...x,valorUnitario:Number(e.target.value)}:x))}/></Grid>
-            <Grid xs={12}><Button color="error" onClick={()=>setItens(c=>c.filter((_,i)=>i!==index))}>Remover</Button></Grid>
-          </Grid>)}
-          <Typography align="right" fontWeight={800}>Total: {money(total)}</Typography>
         </fieldset>
       </Paper>
       <Paper sx={{ p:3 }}>

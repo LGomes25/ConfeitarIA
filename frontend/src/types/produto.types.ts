@@ -29,6 +29,7 @@ export interface Produto {
   componentes: ProdutoComponente[];
   itensExtras: ItemExtraProduto[];
   alertaVariacaoPreco?: boolean;
+  precoVendaFinal?: number | null;
   dataCriacao?: string;
   dataUltimaAlteracao?: string;
 }

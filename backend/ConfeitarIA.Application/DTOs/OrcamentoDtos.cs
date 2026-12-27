@@ -25,7 +25,7 @@ public sealed record ClienteOrcamentoRequest
 }
 
 public sealed record ItemOrcamentoDto(int Id, string TipoReferencia, int? ProdutoId, int? ReceitaId, int? ComponenteId,
-    string Descricao, decimal Quantidade, decimal ValorUnitario, decimal Total);
+    int? InsumoId, string Descricao, decimal Quantidade, decimal ValorUnitario, decimal Total);
 
 public sealed record ItemOrcamentoRequest
 {
@@ -33,6 +33,7 @@ public sealed record ItemOrcamentoRequest
     public int? ProdutoId { get; init; }
     public int? ReceitaId { get; init; }
     public int? ComponenteId { get; init; }
+    public int? InsumoId { get; init; }
     public required string Descricao { get; init; }
     public decimal Quantidade { get; init; } = 1;
     public decimal ValorUnitario { get; init; }

@@ -326,9 +326,21 @@ public sealed class OrcamentoService : IOrcamentoService
         {
             if (string.IsNullOrWhiteSpace(request.Descricao)) throw new BusinessRuleException("A descrição do item é obrigatória.");
             if (request.Quantidade <= 0) throw new BusinessRuleException("A quantidade do item deve ser maior que zero.");
+            if (request.Quantidade != decimal.Truncate(request.Quantidade))
+                throw new BusinessRuleException("A quantidade do item deve ser um número inteiro.");
             if (request.ValorUnitario < 0) throw new BusinessRuleException("O valor do item não pode ser negativo.");
+            var insumoId = string.Equals(request.TipoReferencia, "Insumo", StringComparison.OrdinalIgnoreCase)
+                ? request.InsumoId
+                : null;
+            if (string.Equals(request.TipoReferencia, "Insumo", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!insumoId.HasValue)
+                    throw new BusinessRuleException("Selecione um insumo cadastrado para este item.");
+                if (!await _db.Insumos.AnyAsync(x => x.Id == insumoId.Value, ct))
+                    throw new EntityNotFoundException("Insumo", insumoId.Value);
+            }
             _db.ItensOrcamento.Add(new ItemOrcamento(orcamento.Id, request.TipoReferencia,
-                request.ProdutoId, request.ReceitaId, request.ComponenteId, request.Descricao.Trim(),
+                request.ProdutoId, request.ReceitaId, request.ComponenteId, insumoId, request.Descricao.Trim(),
                 request.Quantidade, request.ValorUnitario));
         }
     }
@@ -482,7 +494,7 @@ public sealed class OrcamentoService : IOrcamentoService
                 false, x.DataCriacao)
             : ToCliente(user, x.Cliente);
         var itens = x.Itens.Where(i => !i.Excluido).Select(i =>
-            new ItemOrcamentoDto(i.Id, i.TipoReferencia, i.ProdutoId, i.ReceitaId, i.ComponenteId,
+            new ItemOrcamentoDto(i.Id, i.TipoReferencia, i.ProdutoId, i.ReceitaId, i.ComponenteId, i.InsumoId,
                 i.Descricao, i.Quantidade, i.ValorUnitario, i.Quantidade * i.ValorUnitario)).ToList();
         var pedido = x.Pedido is null || x.Pedido.Excluido ? null :
             new PedidoDto(x.Pedido.Id, x.Pedido.OrcamentoId, x.Pedido.StatusProducao, x.Pedido.ObservacoesProducao,

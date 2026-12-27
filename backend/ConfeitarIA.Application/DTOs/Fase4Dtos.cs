@@ -101,7 +101,8 @@ public sealed record ProdutoDto(int Id, string NomePublico, string? DescricaoPub
     bool SemGluten, bool Vegano, string? EspecificacaoExtra, bool ApresentarAoPublico, bool Ativo,
     DateTimeOffset DataCriacao, DateTimeOffset DataUltimaAlteracao,
     IReadOnlyList<ProdutoComponenteDto> Componentes, IReadOnlyList<ItemExtraProdutoDto> ItensExtras,
-    string? TipoProduto = null, string? EspecificacoesAdicionais = null, bool AlertaVariacaoPreco = false);
+    string? TipoProduto = null, string? EspecificacoesAdicionais = null, bool AlertaVariacaoPreco = false,
+    decimal? PrecoVendaFinal = null);
 
 /// <summary>Componente ou receita a vincular ao produto.</summary>
 public sealed record ProdutoComponenteRequest
