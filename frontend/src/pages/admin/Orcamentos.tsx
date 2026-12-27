@@ -862,7 +862,9 @@ export function OrcamentoFormPage() {
         tipoEntrega,
         enderecoEntrega:tipoEntrega === 'Entrega' ? enderecoEntregaCliente || undefined : undefined,
         valorEntrega:tipoEntrega === 'Entrega' ? arredondarCentavos(Number(valorEntrega) || 0) : 0,
-        dataEntrega:dataEntrega || undefined, horaEntrega:horaEntrega || undefined, validadeDias:validade.trim()?Number(validade):undefined,
+        dataEntrega:dataEntrega || undefined,
+        horaEntrega:horaEntrega ? `${horaEntrega}:00` : undefined,
+        validadeDias:validade.trim()?Number(validade):undefined,
         valorVista:Number(valorVista), valorCartao:valorCartao===''?undefined:Number(valorCartao),
         itens: itens.map(item => ({
           ...item,

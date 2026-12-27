@@ -39,7 +39,9 @@ public class Orcamento
         if (valorVista < 0 || (valorCartao.HasValue && valorCartao.Value < 0) || valorEntrega < 0)
             throw new Exceptions.BusinessRuleException("Os valores do orçamento não podem ser negativos.");
         Observacoes = observacoes?.Trim();
-        DataEntrega = dataEntrega;
+        DataEntrega = dataEntrega.HasValue
+            ? DateTime.SpecifyKind(dataEntrega.Value.Date, DateTimeKind.Utc)
+            : null;
         HoraEntrega = horaEntrega;
         TipoEntrega = tipoEntrega;
         EnderecoEntrega = string.IsNullOrWhiteSpace(enderecoEntrega) ? null : enderecoEntrega.Trim();
