@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Alert, Autocomplete, Box, Button, Card, CardActionArea, CardContent, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Fade, FormControl, FormLabel, Grid, InputAdornment, InputLabel, MenuItem, OutlinedInput, Paper, Select, Stack, Tab, Tabs, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography, IconButton } from '@mui/material';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Alert, Autocomplete, Box, Button, Card, CardActionArea, CardContent, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Fade, FormControl, FormControlLabel, FormLabel, Grid, InputAdornment, InputLabel, MenuItem, OutlinedInput, Paper, Radio, RadioGroup, Select, Stack, Tab, Tabs, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography, IconButton } from '@mui/material';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
 import KeyboardArrowDownRoundedIcon from '@mui/icons-material/KeyboardArrowDownRounded';
@@ -172,6 +172,25 @@ type ItemOrcamentoDraft = Omit<ItemOrcamentoRequest, 'valorUnitario'> & {
   valorUnitario: number | '';
 };
 
+type OrcamentoFormSnapshot = {
+  clienteId: string | null;
+  enderecoCliente: string;
+  observacoes: string;
+  tipoEntrega: string;
+  valorEntrega: number | '';
+  dataEntrega: string;
+  horaEntrega: string;
+  validade: string;
+  tipoDesconto: 'Valor' | 'Percentual';
+  valorDesconto: number | '';
+  tipoPagamentoCartao: string;
+  valorCartao: number | '';
+  numeroParcelas: string;
+  itens: ItemOrcamentoDraft[];
+};
+
+const criarSnapshotOrcamento = (snapshot: OrcamentoFormSnapshot) => JSON.stringify(snapshot);
+
 const arredondarCentavos = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 const formatarValorMonetario = (value: number) =>
   new Intl.NumberFormat('pt-BR', { minimumFractionDigits:2, maximumFractionDigits:2 })
@@ -288,12 +307,16 @@ function ValorUnitarioPedido({
   ariaLabel,
   label,
   size = 'small',
+  prefix = 'R$',
+  suffix,
 }: {
   value: number | '';
   onChange: (value: number | '') => void;
   ariaLabel: string;
   label?: string;
   size?: 'small' | 'medium';
+  prefix?: string | null;
+  suffix?: string;
 }) {
   const [emEdicao, setEmEdicao] = useState(false);
   const valorFormatado = value === '' ? '' : formatarValorMonetario(value);
@@ -342,7 +365,10 @@ function ValorUnitarioPedido({
       onChange={event => handleChange(event.target.value)}
       onBlur={handleBlur}
       inputProps={{ inputMode:'decimal', 'aria-label':ariaLabel }}
-      InputProps={{ startAdornment:<InputAdornment position="start">R$</InputAdornment> }}
+      InputProps={{
+        startAdornment:prefix ? <InputAdornment position="start">{prefix}</InputAdornment> : undefined,
+        endAdornment:suffix ? <InputAdornment position="end">{suffix}</InputAdornment> : undefined,
+      }}
       sx={{ '& .MuiOutlinedInput-input': { textAlign:'right' } }}
     />
   );
@@ -606,6 +632,9 @@ export function OrcamentoFormPage() {
   const [orcamentoLoading, setOrcamentoLoading] = useState(Boolean(id));
   const [dialogClienteOpen, setDialogClienteOpen] = useState(false);
   const [confirmarEdicaoOpen, setConfirmarEdicaoOpen] = useState(false);
+  const [confirmarTrocaClienteOpen, setConfirmarTrocaClienteOpen] = useState(false);
+  const [confirmarSaidaOpen, setConfirmarSaidaOpen] = useState(false);
+  const [clientePendente, setClientePendente] = useState<ClienteOrcamento | null>(null);
   const [clienteEmEdicaoId, setClienteEmEdicaoId] = useState<string | null>(null);
   const [nomeCliente, setNomeCliente] = useState('');
   const [apelidoCliente, setApelidoCliente] = useState('');
@@ -621,11 +650,34 @@ export function OrcamentoFormPage() {
   const [dataEntrega, setDataEntrega] = useState('');
   const [horaEntrega, setHoraEntrega] = useState('');
   const [validade, setValidade] = useState('10');
-  const [valorVista, setValorVista] = useState('0');
-  const [valorCartao, setValorCartao] = useState('');
+  const [tipoDesconto, setTipoDesconto] = useState<'Valor' | 'Percentual'>('Valor');
+  const [valorDesconto, setValorDesconto] = useState<number | ''>('');
+  const [tipoPagamentoCartao, setTipoPagamentoCartao] = useState('SemCartao');
+  const [valorCartao, setValorCartao] = useState<number | ''>('');
+  const [numeroParcelas, setNumeroParcelas] = useState('1');
   const [itens, setItens] = useState<ItemOrcamentoDraft[]>([]);
   const [error, setError] = useState<string>();
+  const [successMessage, setSuccessMessage] = useState<string>();
   const [saving, setSaving] = useState(false);
+  const formSnapshot = criarSnapshotOrcamento({
+    clienteId:clienteSelecionado?.id ?? null,
+    enderecoCliente:clienteSelecionado?.endereco ?? '',
+    observacoes,
+    tipoEntrega,
+    valorEntrega,
+    dataEntrega,
+    horaEntrega,
+    validade,
+    tipoDesconto,
+    valorDesconto,
+    tipoPagamentoCartao,
+    valorCartao,
+    numeroParcelas,
+    itens,
+  });
+  const initialFormSnapshot = useRef<string | null>(id ? null : formSnapshot);
+  const hasUnsavedChanges = initialFormSnapshot.current !== null &&
+    initialFormSnapshot.current !== formSnapshot;
 
   useEffect(() => {
     let active = true;
@@ -681,9 +733,13 @@ export function OrcamentoFormPage() {
       setDataEntrega(orcamento.dataEntrega?.substring(0, 10) ?? '');
       setHoraEntrega(orcamento.horaEntrega?.substring(0, 5) ?? '');
       setValidade(orcamento.validadeDias?.toString() ?? '');
-      setValorVista(String(orcamento.valorVista));
-      setValorCartao(orcamento.valorCartao?.toString() ?? '');
-      setItens(orcamento.itens.map((item) => ({
+      setTipoDesconto(orcamento.tipoDesconto === 'Percentual' ? 'Percentual' : 'Valor');
+      setValorDesconto(orcamento.valorDesconto ? arredondarCentavos(orcamento.valorDesconto) : '');
+      setTipoPagamentoCartao(orcamento.tipoPagamentoCartao ??
+        (orcamento.valorCartao != null ? 'CreditoAVista' : 'SemCartao'));
+      setValorCartao(orcamento.valorCartao == null ? '' : arredondarCentavos(orcamento.valorCartao));
+      setNumeroParcelas(String(orcamento.numeroParcelas ?? 1));
+      const itensCarregados = orcamento.itens.map((item) => ({
         tipoReferencia: item.tipoReferencia,
         produtoId: item.produtoId ?? undefined,
         receitaId: item.receitaId ?? undefined,
@@ -692,7 +748,25 @@ export function OrcamentoFormPage() {
         descricao: item.descricao,
         quantidade: item.quantidade,
         valorUnitario: arredondarCentavos(item.valorUnitario),
-      })));
+      }));
+      setItens(itensCarregados);
+      initialFormSnapshot.current = criarSnapshotOrcamento({
+        clienteId:orcamento.cliente.id,
+        enderecoCliente:orcamento.cliente.endereco ?? '',
+        observacoes:orcamento.observacoes ?? '',
+        tipoEntrega:orcamento.tipoEntrega,
+        valorEntrega:arredondarCentavos(orcamento.valorEntrega ?? 0),
+        dataEntrega:orcamento.dataEntrega?.substring(0, 10) ?? '',
+        horaEntrega:orcamento.horaEntrega?.substring(0, 5) ?? '',
+        validade:orcamento.validadeDias?.toString() ?? '',
+        tipoDesconto:orcamento.tipoDesconto === 'Percentual' ? 'Percentual' : 'Valor',
+        valorDesconto:orcamento.valorDesconto ? arredondarCentavos(orcamento.valorDesconto) : '',
+        tipoPagamentoCartao:orcamento.tipoPagamentoCartao ??
+          (orcamento.valorCartao != null ? 'CreditoAVista' : 'SemCartao'),
+        valorCartao:orcamento.valorCartao == null ? '' : arredondarCentavos(orcamento.valorCartao),
+        numeroParcelas:String(orcamento.numeroParcelas ?? 1),
+        itens:itensCarregados,
+      });
     }).catch((cause: unknown) => {
       if (!active) return;
       const message = cause instanceof Error ? cause.message : getApiErrorMessage(cause);
@@ -837,13 +911,27 @@ export function OrcamentoFormPage() {
     void salvarCliente();
   };
 
-  const salvar = async (status: 'Rascunho'|'Enviado') => {
+  const aplicarClienteSelecionado = (cliente: ClienteOrcamento) => {
+    setClienteSelecionado(cliente);
+    setTipoEntrega(cliente.endereco?.trim() ? 'Entrega' : 'Retirada');
+    setValorEntrega(0);
+    setError(undefined);
+    setMensagemCliente(undefined);
+    setClientePendente(null);
+    setConfirmarTrocaClienteOpen(false);
+  };
+
+  const confirmarTrocaCliente = () => {
+    if (clientePendente) aplicarClienteSelecionado(clientePendente);
+  };
+
+  const salvar = async (sairAposSalvar: boolean) => {
     setSaving(true); setError(undefined);
+    setSuccessMessage(undefined);
     try {
       if (!clienteSelecionado || dadosFormularioError) {
         throw new Error('Selecione um cliente válido antes de salvar o orçamento.');
       }
-      if (status === 'Enviado' && !validade.trim()) throw new Error('Informe a validade antes de enviar o orçamento.');
       if (tipoEntrega === 'Entrega' && valorEntrega === '') throw new Error('Informe o valor da entrega.');
       if (entregaEstaNoPassado(dataEntrega, horaEntrega)) {
         throw new Error('A data e a hora da entrega não podem estar no passado.');
@@ -855,6 +943,16 @@ export function OrcamentoFormPage() {
       if (itens.some(item => item.tipoReferencia === 'Insumo' && !item.insumoId)) {
         throw new Error('Selecione um insumo cadastrado para cada item deste tipo.');
       }
+      if (tipoDesconto === 'Percentual' && Number(valorDesconto) > 100) {
+        throw new Error('O desconto percentual não pode exceder 100%.');
+      }
+      if (tipoPagamentoCartao !== 'SemCartao' && valorCartao === '') {
+        throw new Error('Informe o valor no cartão.');
+      }
+      if (tipoPagamentoCartao === 'CreditoParcelado' &&
+        (!Number.isSafeInteger(Number(numeroParcelas)) || Number(numeroParcelas) < 1)) {
+        throw new Error('O número de parcelas deve ser um inteiro a partir de 1.');
+      }
       const payload: OrcamentoRequest = {
         clienteId:clienteSelecionado.clienteOrcamentoId ?? undefined,
         customerId:clienteSelecionado.id,
@@ -865,16 +963,33 @@ export function OrcamentoFormPage() {
         dataEntrega:dataEntrega || undefined,
         horaEntrega:horaEntrega ? `${horaEntrega}:00` : undefined,
         validadeDias:validade.trim()?Number(validade):undefined,
-        valorVista:Number(valorVista), valorCartao:valorCartao===''?undefined:Number(valorCartao),
+        tipoDesconto,
+        valorDesconto:Number(valorDesconto) || 0,
+        valorVista:valorPixLiquido,
+        tipoPagamentoCartao,
+        valorCartao:tipoPagamentoCartao === 'SemCartao' || valorCartao === '' ? undefined : Number(valorCartao),
+        numeroParcelas:tipoPagamentoCartao === 'CreditoParcelado' ? Number(numeroParcelas) : undefined,
         itens: itens.map(item => ({
           ...item,
           valorUnitario: arredondarCentavos(Number(item.valorUnitario)),
         })) };
       const result = await orcamentosService.salvar(payload, id ? Number(id) : undefined);
-      if (status === 'Enviado') await orcamentosService.alterarStatus(result.id, 'Enviado');
-      navigate(`/orcamentos/${result.id}`);
+      initialFormSnapshot.current = formSnapshot;
+      setSuccessMessage('Alterações salvas com sucesso.');
+      if (sairAposSalvar) {
+        navigate('/orcamentos');
+      } else if (!id) {
+        navigate(`/orcamentos/${result.id}/editar`, { replace:true });
+      }
     } catch(c) { setError(c instanceof Error ? c.message : getApiErrorMessage(c)); }
     finally { setSaving(false); }
+  };
+  const voltar = () => {
+    if (hasUnsavedChanges) {
+      setConfirmarSaidaOpen(true);
+      return;
+    }
+    navigate('/orcamentos');
   };
   const agora = new Date();
   const hoje = dateKey(agora);
@@ -884,9 +999,19 @@ export function OrcamentoFormPage() {
   const foraHorarioComercial = Boolean(horaEntrega && (horaEntrega < '09:00' || horaEntrega > '21:00'));
   const enderecoEntregaCliente = clienteSelecionado?.endereco?.trim() ?? '';
   const totalPedido = arredondarCentavos(itens.reduce((sum, item) => sum + calcularSubtotalItem(item), 0));
-  const totalOrcamento = arredondarCentavos(
-    totalPedido + (tipoEntrega === 'Entrega' ? Number(valorEntrega) || 0 : 0),
-  );
+  const subtotalOrcamento = arredondarCentavos(totalPedido +
+    (tipoEntrega === 'Entrega' ? Number(valorEntrega) || 0 : 0));
+  const descontoAplicado = arredondarCentavos(Math.min(
+    subtotalOrcamento,
+    tipoDesconto === 'Percentual'
+      ? subtotalOrcamento * ((Number(valorDesconto) || 0) / 100)
+      : Number(valorDesconto) || 0,
+  ));
+  const totalOrcamento = arredondarCentavos(Math.max(0, subtotalOrcamento - descontoAplicado));
+  const valorPixLiquido = totalOrcamento;
+  const valorParcela = tipoPagamentoCartao === 'CreditoParcelado' && Number(numeroParcelas) > 0
+    ? arredondarCentavos((Number(valorCartao) || 0) / Number(numeroParcelas))
+    : 0;
   const clienteBloqueado = !clienteSelecionado || Boolean(dadosFormularioError) || dadosFormularioLoading || orcamentoLoading;
   const clientesDisponiveis = clienteSelecionado && !clientes.some((cliente) => cliente.id === clienteSelecionado.id)
     ? [clienteSelecionado, ...clientes]
@@ -894,9 +1019,27 @@ export function OrcamentoFormPage() {
   const opcoesCliente = [OPCAO_NOVO_CLIENTE, ...clientesDisponiveis];
 
   return <>
-    <Button component={Link} to="/orcamentos" startIcon={<ArrowBackRoundedIcon />} sx={{ mb:2 }}>Voltar</Button>
-    <PageHeader title={id?'Editar orçamento':'Novo orçamento'} description="Salve ou selecione o cliente antes dos itens." />
+    <Button onClick={voltar} startIcon={<ArrowBackRoundedIcon />} sx={{ mb:2 }} disabled={saving}>
+      Voltar
+    </Button>
+    <PageHeader
+      title={id ? `Editar Orçamento #${id}` : 'Novo orçamento'}
+      description="Salve ou selecione o cliente antes dos itens."
+      action={(
+        <Stack direction="row" spacing={1}>
+          <Button variant="outlined" onClick={() => void salvar(false)} disabled={saving}>
+            Salvar
+          </Button>
+          <Button variant="contained" onClick={() => void salvar(true)} disabled={saving}>
+            Salvar e Sair
+          </Button>
+        </Stack>
+      )}
+    />
     {error && <Alert severity="error" sx={{ mb:2 }}>{error}</Alert>}
+    {successMessage && !hasUnsavedChanges && (
+      <Alert severity="success" sx={{ mb:2 }}>{successMessage}</Alert>
+    )}
     <Stack spacing={3}>
       <Paper sx={{ p:3 }}>
         <Typography variant="h6" sx={{ mb:2 }}>1. Cliente</Typography>
@@ -908,7 +1051,7 @@ export function OrcamentoFormPage() {
               options={opcoesCliente}
               value={clienteSelecionado}
               loading={dadosFormularioLoading}
-              disabled={Boolean(dadosFormularioError) || orcamentoLoading}
+              disabled={Boolean(dadosFormularioError) || orcamentoLoading || saving}
               getOptionLabel={(option) =>
                 option.id === OPCAO_NOVO_CLIENTE.id
                   ? option.nome
@@ -928,6 +1071,7 @@ export function OrcamentoFormPage() {
               }}
               onChange={(_, option) => {
                 if (!option) {
+                  if (clienteSelecionado && itens.length > 0) return;
                   setClienteSelecionado(null);
                   setMensagemCliente(undefined);
                   return;
@@ -936,11 +1080,12 @@ export function OrcamentoFormPage() {
                   abrirCadastroCliente();
                   return;
                 }
-                setClienteSelecionado(option);
-                setTipoEntrega(option.endereco?.trim() ? 'Entrega' : 'Retirada');
-                setValorEntrega(0);
-                setError(undefined);
-                setMensagemCliente(undefined);
+                if (clienteSelecionado && clienteSelecionado.id !== option.id && itens.length > 0) {
+                  setClientePendente(option);
+                  setConfirmarTrocaClienteOpen(true);
+                  return;
+                }
+                aplicarClienteSelecionado(option);
               }}
               renderOption={(props, option) => (
                 <Box component="li" {...props} key={option.id} sx={{ display:'flex', alignItems:'center', gap:1.25, py:1 }}>
@@ -1002,7 +1147,7 @@ export function OrcamentoFormPage() {
                       </Typography>
                     </Stack>
                   </Box>
-                  <Button variant="outlined" onClick={abrirEdicaoCliente}>Editar cliente</Button>
+                  <Button variant="outlined" onClick={abrirEdicaoCliente} disabled={saving}>Editar cliente</Button>
                 </Stack>
               </CardContent>
             </Card>
@@ -1261,7 +1406,7 @@ export function OrcamentoFormPage() {
           </Box>
         </fieldset>
       </Paper>
-      <Paper sx={{ p:3 }}>
+      <Paper sx={{ p:paddingSecaoOrcamento }}>
         <Typography variant="h6" sx={{ mb:2 }}>4. Pagamento e validade</Typography>
         {!clienteSelecionado && <Alert severity="info" sx={{ mb:2 }}>Selecione um cliente para prosseguir.</Alert>}
         <fieldset disabled={clienteBloqueado || saving} style={{ border:0, margin:0, minWidth:0, padding:0, opacity:clienteBloqueado ? 0.55 : 1 }}>
@@ -1272,25 +1417,168 @@ export function OrcamentoFormPage() {
               </Typography>
               {tipoEntrega === 'Entrega' && (
                 <Typography variant="body2" color="text.secondary">
-                  Valor da entrega: {formatCurrency(Number(valorEntrega) || 0)}
+                  (+) Valor da entrega: {formatCurrency(Number(valorEntrega) || 0)}
+                </Typography>
+              )}
+              <Typography variant="body2" color="text.secondary">
+                (=) Subtotal: {formatCurrency(subtotalOrcamento)}
+              </Typography>
+              {descontoAplicado > 0 && (
+                <Typography variant="body2" color="text.secondary">
+                  (−) Desconto: {formatCurrency(descontoAplicado)}
                 </Typography>
               )}
               <Typography variant="h6" fontWeight={800} sx={{ fontSize:{ xs:'1.1rem', sm:'1.25rem' } }}>
-                Total do orçamento: {formatCurrency(totalOrcamento)}
+                → Total do orçamento: {formatCurrency(totalOrcamento)}
               </Typography>
             </Stack>
           </Paper>
-          <Grid container spacing={2}>
-            <Grid xs={12}><TextField fullWidth type="number" label="Valor à vista" value={valorVista} onChange={e=>setValorVista(e.target.value)} /></Grid>
-            <Grid xs={12}><TextField fullWidth type="number" label="Valor no cartão" value={valorCartao} onChange={e=>setValorCartao(e.target.value)} /></Grid>
-            <Grid xs={12}><TextField select fullWidth label="Validade" value={validade} onChange={e=>setValidade(e.target.value)}><MenuItem value="">Sem validade</MenuItem>{['7','10','15','30'].map(v=><MenuItem key={v} value={v}>{v} dias</MenuItem>)}</TextField></Grid>
-          </Grid>
-          <Stack direction={{xs:'column',sm:'row'}} spacing={1} justifyContent="flex-end" sx={{ mt:3 }}>
-            <Button disabled={saving} variant="outlined" onClick={()=>void salvar('Rascunho')}>Salvar rascunho</Button>
-            <Button disabled={saving} variant="contained" onClick={()=>void salvar('Enviado')}>Salvar e enviar</Button>
-          </Stack>
+          <Box
+            sx={{
+              display:'grid',
+              gridTemplateColumns:{ xs:'minmax(0, 1fr)', sm:'repeat(12, minmax(0, 1fr))' },
+              gap:espacamentoCamposOrcamento,
+            }}
+          >
+            <Box sx={{ gridColumn:{ xs:'1 / -1', sm:'span 6' } }}>
+              <TextField
+                fullWidth
+                label="Pix / Dinheiro"
+                value={formatarValorMonetario(valorPixLiquido)}
+                InputProps={{
+                  readOnly:true,
+                  startAdornment:<InputAdornment position="start">R$</InputAdornment>,
+                }}
+              />
+            </Box>
+            <Box sx={{ gridColumn:{ xs:'1 / -1', sm:'span 6' } }}>
+              <TextField
+                select
+                fullWidth
+                label="Validade"
+                value={validade}
+                onChange={e=>setValidade(e.target.value)}
+              >
+                <MenuItem value="">Sem validade</MenuItem>
+                {['7','10','15','30'].map(v=><MenuItem key={v} value={v}>{v} dias</MenuItem>)}
+              </TextField>
+            </Box>
+            <Box
+              sx={{
+                gridColumn:'1 / -1',
+                display:'grid',
+                gridTemplateColumns:{ xs:'minmax(0, 1fr)', md:'repeat(12, minmax(0, 1fr))' },
+                gap:espacamentoCamposOrcamento,
+                alignItems:'center',
+              }}
+            >
+              <FormControl sx={{ gridColumn:{ xs:'1 / -1', md:'span 8' } }}>
+                <FormLabel>Desconto</FormLabel>
+                <RadioGroup
+                  row
+                  sx={{ flexWrap:'wrap' }}
+                  value={tipoDesconto}
+                  onChange={event => {
+                    const selected = event.target.value;
+                    if (selected !== 'Valor' && selected !== 'Percentual') return;
+                    setTipoDesconto(selected);
+                    setValorDesconto('');
+                  }}
+                >
+                  <FormControlLabel value="Valor" control={<Radio />} label="Valor (R$)" />
+                  <FormControlLabel value="Percentual" control={<Radio />} label="Percentual (%)" />
+                </RadioGroup>
+              </FormControl>
+              <Box sx={{ gridColumn:{ xs:'1 / -1', md:'span 4' } }}>
+                <ValorUnitarioPedido
+                  value={valorDesconto}
+                  onChange={setValorDesconto}
+                  ariaLabel="Valor do desconto"
+                  label={tipoDesconto === 'Valor' ? 'Desconto' : 'Desconto percentual'}
+                  prefix={tipoDesconto === 'Valor' ? 'R$' : null}
+                  suffix={tipoDesconto === 'Percentual' ? ' %' : undefined}
+                  size="medium"
+                />
+              </Box>
+            </Box>
+            <FormControl sx={{ gridColumn:'1 / -1' }}>
+              <FormLabel>Pagamento com cartão</FormLabel>
+              <RadioGroup
+                row
+                sx={{ flexWrap:'wrap' }}
+                value={tipoPagamentoCartao}
+                onChange={event => {
+                  const tipo = event.target.value;
+                  setTipoPagamentoCartao(tipo);
+                  setValorCartao(tipo === 'SemCartao' ? '' : valorPixLiquido);
+                }}
+              >
+                <FormControlLabel value="SemCartao" control={<Radio />} label="Sem cartão" />
+                <FormControlLabel value="Debito" control={<Radio />} label="Débito" />
+                <FormControlLabel value="CreditoAVista" control={<Radio />} label="Crédito à Vista" />
+                <FormControlLabel value="CreditoParcelado" control={<Radio />} label="Crédito Parcelado" />
+              </RadioGroup>
+            </FormControl>
+            {tipoPagamentoCartao !== 'SemCartao' && (
+              <>
+                <Box sx={{ gridColumn:{ xs:'1 / -1', sm:tipoPagamentoCartao === 'CreditoParcelado' ? 'span 6' : '1 / -1' } }}>
+                  <ValorUnitarioPedido
+                    value={valorCartao}
+                    onChange={setValorCartao}
+                    ariaLabel="Valor no cartão"
+                    label="Valor no cartão"
+                    size="medium"
+                  />
+                </Box>
+                {tipoPagamentoCartao === 'CreditoParcelado' && (
+                  <>
+                    <Box sx={{ gridColumn:{ xs:'1 / -1', sm:'span 3' } }}>
+                      <TextField
+                        fullWidth
+                        type="number"
+                        label="Número de parcelas"
+                        value={numeroParcelas}
+                        onChange={event => setNumeroParcelas(event.target.value)}
+                        inputProps={{ min:1, step:1, inputMode:'numeric' }}
+                      />
+                    </Box>
+                    <Box sx={{ gridColumn:{ xs:'1 / -1', sm:'span 3' } }}>
+                      <TextField
+                        fullWidth
+                        label="Valor da parcela"
+                        value={formatCurrency(valorParcela)}
+                        InputProps={{ readOnly:true }}
+                      />
+                    </Box>
+                  </>
+                )}
+              </>
+            )}
+          </Box>
         </fieldset>
       </Paper>
+      <Stack
+        direction={{ xs:'column', sm:'row' }}
+        spacing={1}
+        alignItems={{ sm:'center' }}
+        sx={{ width:'100%' }}
+      >
+        <Button
+          disabled={saving}
+          variant="outlined"
+          startIcon={<ArrowBackRoundedIcon />}
+          onClick={voltar}
+        >
+          Voltar
+        </Button>
+        <Box sx={{ flex:1, display:{ xs:'none', sm:'block' } }} />
+        <Button disabled={saving} variant="outlined" onClick={() => void salvar(false)}>
+          Salvar
+        </Button>
+        <Button disabled={saving} variant="contained" onClick={() => void salvar(true)}>
+          Salvar e Sair
+        </Button>
+      </Stack>
     </Stack>
     <Dialog
       open={dialogClienteOpen}
@@ -1389,6 +1677,55 @@ export function OrcamentoFormPage() {
         </Button>
       </DialogActions>
     </Dialog>
+    <Dialog
+      open={confirmarTrocaClienteOpen}
+      onClose={() => {
+        setConfirmarTrocaClienteOpen(false);
+        setClientePendente(null);
+      }}
+      maxWidth="sm"
+      fullWidth
+    >
+      <DialogTitle>Confirmar troca de cliente</DialogTitle>
+      <DialogContent>
+        <Alert severity="warning">
+          Trocar o cliente atualizará os dados de entrega. Os itens do pedido serão mantidos. Deseja continuar?
+        </Alert>
+      </DialogContent>
+      <DialogActions sx={{ px:3, pb:2.5 }}>
+        <Button
+          onClick={() => {
+            setConfirmarTrocaClienteOpen(false);
+            setClientePendente(null);
+          }}
+          color="inherit"
+        >
+          Cancelar
+        </Button>
+        <Button onClick={confirmarTrocaCliente} variant="contained">
+          Confirmar troca
+        </Button>
+      </DialogActions>
+    </Dialog>
+    <Dialog
+      open={confirmarSaidaOpen}
+      onClose={() => setConfirmarSaidaOpen(false)}
+      maxWidth="xs"
+      fullWidth
+    >
+      <DialogTitle>Alterações não salvas</DialogTitle>
+      <DialogContent>
+        <Alert severity="warning">Há alterações não salvas. Deseja sair sem salvar?</Alert>
+      </DialogContent>
+      <DialogActions sx={{ px:3, pb:2.5 }}>
+        <Button onClick={() => navigate('/orcamentos')} color="inherit">
+          Sair sem salvar
+        </Button>
+        <Button onClick={() => setConfirmarSaidaOpen(false)} variant="contained">
+          Permanecer editando
+        </Button>
+      </DialogActions>
+    </Dialog>
   </>;
 }
 
@@ -1399,15 +1736,39 @@ export function OrcamentoDetalhePage() {
   const load=()=>orcamentosService.obter(Number(id)).then(setData).catch(c=>setError(getApiErrorMessage(c)));
   useEffect(()=>{void load()},[id]);
   const mudar=async(status:string)=>{try{await orcamentosService.alterarStatus(Number(id),status);await load()}catch(c){setError(getApiErrorMessage(c))}};
+  const subtotalOrcamento = data
+    ? data.itens.reduce((sum, item) => sum + item.total, 0) +
+      (data.tipoEntrega === 'Entrega' ? data.valorEntrega : 0)
+    : 0;
+  const descontoOrcamento = data
+    ? Math.min(subtotalOrcamento, data.tipoDesconto === 'Percentual'
+      ? subtotalOrcamento * data.valorDesconto / 100
+      : data.valorDesconto)
+    : 0;
   const imprimir=()=>{
     if(!data)return;
     if(!data.validadeDias){setError('Informe a validade antes de gerar o PDF.');return}
-    const card=data.valorCartao!=null?money(data.valorCartao):'Para pagamentos com cartão de crédito, consultar taxas.';
+    const card=data.valorCartao!=null
+      ? `${money(data.valorCartao)}${data.tipoPagamentoCartao === 'CreditoParcelado' && data.numeroParcelas
+        ? ` em ${data.numeroParcelas}x de ${money(data.valorCartao / data.numeroParcelas)}`
+        : ''}`
+      : 'Sem cartão';
     const win=window.open('','_blank','width=900,height=700'); if(!win)return;
     const linhaEntrega = data.tipoEntrega === 'Entrega'
       ? `<tr><td colspan="3">Valor da entrega</td><td>${money(data.valorEntrega)}</td></tr>`
       : '';
-    win.document.write(`<html><head><title>Orçamento ${data.id}</title></head><body style="font-family:Arial;padding:32px"><h1>Mi Cakes</h1><h2>Orçamento #${data.id}</h2><p><b>Cliente:</b> ${data.cliente.nome}<br>${data.cliente.telefone}</p><table width="100%" border="1" cellspacing="0" cellpadding="8"><tr><th>Item</th><th>Qtd.</th><th>Valor</th><th>Total</th></tr>${data.itens.map(i=>`<tr><td>${i.descricao}</td><td>${i.quantidade}</td><td>${money(i.valorUnitario)}</td><td>${money(i.total)}</td></tr>`).join('')}${linhaEntrega}</table><h3>Total: ${money(data.total)}</h3><p><b>À vista:</b> ${money(data.valorVista)}<br><b>Cartão:</b> ${card}</p><p><b>Validade:</b> ${data.validadeDias} dias</p><p><b>Entrega:</b> ${data.tipoEntrega} ${data.enderecoEntrega??''}</p><p>${data.observacoes??''}</p></body></html>`);win.document.close();win.print();
+    const subtotalImpressao = data.itens.reduce((sum, item) => sum + item.total, 0) +
+      (data.tipoEntrega === 'Entrega' ? data.valorEntrega : 0);
+    const descontoImpressao = Math.min(
+      subtotalImpressao,
+      data.tipoDesconto === 'Percentual'
+        ? subtotalImpressao * data.valorDesconto / 100
+        : data.valorDesconto,
+    );
+    const linhaDesconto = data.valorDesconto > 0
+      ? `<tr><td colspan="3">Desconto</td><td>-${money(descontoImpressao)}</td></tr>`
+      : '';
+    win.document.write(`<html><head><title>Orçamento ${data.id}</title></head><body style="font-family:Arial;padding:32px"><h1>Mi Cakes</h1><h2>Orçamento #${data.id}</h2><p><b>Cliente:</b> ${data.cliente.nome}<br>${data.cliente.telefone}</p><table width="100%" border="1" cellspacing="0" cellpadding="8"><tr><th>Item</th><th>Qtd.</th><th>Valor</th><th>Total</th></tr>${data.itens.map(i=>`<tr><td>${i.descricao}</td><td>${i.quantidade}</td><td>${money(i.valorUnitario)}</td><td>${money(i.total)}</td></tr>`).join('')}${linhaEntrega}${linhaDesconto}</table><h3>Total: ${money(data.total)}</h3><p><b>Pix / Dinheiro:</b> ${money(data.valorVista)}<br><b>Cartão:</b> ${card}</p><p><b>Validade:</b> ${data.validadeDias} dias</p><p><b>Entrega:</b> ${data.tipoEntrega} ${data.enderecoEntrega??''}</p><p>${data.observacoes??''}</p></body></html>`);win.document.close();win.print();
   };
   if(error)return <Alert severity="error">{error}</Alert>; if(!data)return <LoadingState />;
   return <>
@@ -1415,8 +1776,8 @@ export function OrcamentoDetalhePage() {
     <PageHeader title={`Orçamento #${data.id}`} description={nomeClienteAdministrativo(data.cliente.nome, data.cliente.apelido)} action={<Stack direction="row" spacing={1}><Button variant="outlined" startIcon={<PrintRoundedIcon/>} onClick={imprimir}>PDF</Button><Button component={Link} to={`/orcamentos/${data.id}/editar`} variant="contained">Editar</Button></Stack>} />
     <Stack spacing={2}>
       <Paper sx={{p:3}}><Chip label={data.status} color={statusColor(data.status)} /><Typography sx={{mt:2}}><b>Cliente:</b> {nomeClienteAdministrativo(data.cliente.nome, data.cliente.apelido)} - {data.cliente.telefone}</Typography><Typography><b>Entrega:</b> {data.tipoEntrega}</Typography></Paper>
-      <Paper sx={{p:2,overflowX:'auto'}}><Table><TableHead><TableRow><TableCell>Item</TableCell><TableCell>Qtd.</TableCell><TableCell>Unitário</TableCell><TableCell>Total</TableCell></TableRow></TableHead><TableBody>{data.itens.map(i=><TableRow key={i.id}><TableCell>{i.descricao}</TableCell><TableCell>{i.quantidade}</TableCell><TableCell>{money(i.valorUnitario)}</TableCell><TableCell>{money(i.total)}</TableCell></TableRow>)}{data.tipoEntrega === 'Entrega' && <TableRow><TableCell colSpan={3}>Valor da entrega</TableCell><TableCell>{money(data.valorEntrega)}</TableCell></TableRow>}</TableBody></Table></Paper>
-      <Grid container spacing={2}><Grid xs={12}><Card><CardContent><Typography>À vista</Typography><Typography variant="h5">{money(data.valorVista)}</Typography></CardContent></Card></Grid><Grid xs={12}><Card><CardContent><Typography>Cartão</Typography><Typography variant="h6">{data.valorCartao!=null?money(data.valorCartao):'Consultar taxas'}</Typography></CardContent></Card></Grid></Grid>
+      <Paper sx={{p:2,overflowX:'auto'}}><Table><TableHead><TableRow><TableCell>Item</TableCell><TableCell>Qtd.</TableCell><TableCell>Unitário</TableCell><TableCell>Total</TableCell></TableRow></TableHead><TableBody>{data.itens.map(i=><TableRow key={i.id}><TableCell>{i.descricao}</TableCell><TableCell>{i.quantidade}</TableCell><TableCell>{money(i.valorUnitario)}</TableCell><TableCell>{money(i.total)}</TableCell></TableRow>)}{data.tipoEntrega === 'Entrega' && <TableRow><TableCell colSpan={3}>Valor da entrega</TableCell><TableCell>{money(data.valorEntrega)}</TableCell></TableRow>}{data.valorDesconto > 0 && <TableRow><TableCell colSpan={3}>Desconto</TableCell><TableCell>-{money(descontoOrcamento)}</TableCell></TableRow>}</TableBody></Table></Paper>
+      <Grid container spacing={2}><Grid xs={12}><Card><CardContent><Typography>Pix / Dinheiro</Typography><Typography variant="h5">{money(data.valorVista)}</Typography></CardContent></Card></Grid><Grid xs={12}><Card><CardContent><Typography>Cartão{data.tipoPagamentoCartao === 'CreditoParcelado' && data.numeroParcelas ? ` — ${data.numeroParcelas}x` : ''}</Typography><Typography variant="h6">{data.valorCartao!=null?money(data.valorCartao):'Sem cartão'}</Typography></CardContent></Card></Grid></Grid>
       <Stack direction={{xs:'column',sm:'row'}} spacing={1}>{['Enviado','Aprovado','Recusado','Vencido'].map(s=><Button key={s} variant={s==='Aprovado'?'contained':'outlined'} color={s==='Recusado'?'error':'primary'} onClick={()=>void mudar(s)}>{s}</Button>)}</Stack>
       {data.pedido&&<Alert severity="success">Pedido #{data.pedido.id} criado automaticamente. <Button component={Link} to={`/pedidos/${data.pedido.id}`}>Abrir ficha</Button></Alert>}
     </Stack>

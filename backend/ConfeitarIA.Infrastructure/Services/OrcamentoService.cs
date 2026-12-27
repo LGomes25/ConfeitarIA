@@ -230,7 +230,8 @@ public sealed class OrcamentoService : IOrcamentoService
         var orcamento = new Orcamento(clienteId);
         orcamento.Atualizar(request.Observacoes, request.DataEntrega, request.HoraEntrega,
             request.TipoEntrega, request.EnderecoEntrega, request.ValidadeDias, request.ValorVista,
-            request.ValorCartao, request.ValorEntrega);
+            request.ValorCartao, request.ValorEntrega, request.TipoDesconto, request.ValorDesconto,
+            request.TipoPagamentoCartao, request.NumeroParcelas);
         _db.Orcamentos.Add(orcamento);
         await _db.SaveChangesAsync(ct);
         await SubstituirItensAsync(orcamento, request.Itens, ct);
@@ -243,12 +244,46 @@ public sealed class OrcamentoService : IOrcamentoService
         var orcamento = await _db.Orcamentos.Include(x => x.Itens)
             .SingleOrDefaultAsync(x => x.Id == id && !x.Excluido, ct)
             ?? throw new EntityNotFoundException(nameof(Orcamento), id);
+        var clienteId = await ResolverClienteIdParaAtualizacaoAsync(request, ct);
+        if (clienteId.HasValue && clienteId.Value != orcamento.ClienteId)
+            orcamento.AlterarCliente(clienteId.Value);
         orcamento.Atualizar(request.Observacoes, request.DataEntrega, request.HoraEntrega,
             request.TipoEntrega, request.EnderecoEntrega, request.ValidadeDias, request.ValorVista,
-            request.ValorCartao, request.ValorEntrega);
+            request.ValorCartao, request.ValorEntrega, request.TipoDesconto, request.ValorDesconto,
+            request.TipoPagamentoCartao, request.NumeroParcelas);
         await SubstituirItensAsync(orcamento, request.Itens, ct);
         await _db.SaveChangesAsync(ct);
         return (await ObterOrcamentoAsync(id, ct))!;
+    }
+
+    private async Task<int?> ResolverClienteIdParaAtualizacaoAsync(OrcamentoRequest request, CancellationToken ct)
+    {
+        if (!string.IsNullOrWhiteSpace(request.CustomerId))
+        {
+            await ValidarCustomerAsync(request.CustomerId);
+            if (request.ClienteId.HasValue)
+            {
+                var mappingExists = await _db.ClientesOrcamento.AnyAsync(
+                    client => client.Id == request.ClienteId.Value
+                        && client.CustomerId == request.CustomerId
+                        && !client.Excluido,
+                    ct);
+                if (!mappingExists)
+                    throw new BusinessRuleException("O vínculo do cliente não corresponde ao usuário selecionado.");
+                return request.ClienteId.Value;
+            }
+
+            return (await ObterOuCriarVinculoAsync(request.CustomerId, ct)).Id;
+        }
+
+        if (!request.ClienteId.HasValue) return null;
+
+        var clienteValido = await _db.ClientesOrcamento.AnyAsync(
+            client => client.Id == request.ClienteId.Value && !client.Excluido && client.CustomerId != null,
+            ct);
+        if (!clienteValido)
+            throw new EntityNotFoundException(nameof(ClienteOrcamento), request.ClienteId.Value);
+        return request.ClienteId.Value;
     }
 
     public async Task AlterarStatusOrcamentoAsync(int id, string status, CancellationToken ct)
@@ -501,9 +536,14 @@ public sealed class OrcamentoService : IOrcamentoService
         var pedido = x.Pedido is null || x.Pedido.Excluido ? null :
             new PedidoDto(x.Pedido.Id, x.Pedido.OrcamentoId, x.Pedido.StatusProducao, x.Pedido.ObservacoesProducao,
                 x.Pedido.Excluido, x.Pedido.DataCriacao);
+        var subtotal = itens.Sum(i => i.Total) + x.ValorEntrega;
+        var desconto = x.TipoDesconto == "Percentual"
+            ? subtotal * x.ValorDesconto / 100
+            : x.ValorDesconto;
+        var total = Math.Max(0, subtotal - Math.Min(subtotal, decimal.Round(desconto, 2, MidpointRounding.AwayFromZero)));
         return new OrcamentoDto(x.Id, cliente, x.Observacoes, x.DataEntrega, x.HoraEntrega, x.TipoEntrega,
             x.EnderecoEntrega, x.ValorEntrega, x.ValidadeDias, x.ValorVista, x.ValorCartao,
-            itens.Sum(i => i.Total) + x.ValorEntrega,
+            x.TipoDesconto, x.ValorDesconto, x.TipoPagamentoCartao, x.NumeroParcelas, total,
             x.Status, x.Excluido, x.DataCriacao, itens, pedido);
     }
 

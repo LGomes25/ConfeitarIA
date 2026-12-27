@@ -58,6 +58,10 @@ export interface Orcamento {
   validadeDias?: number | null;
   valorVista: number;
   valorCartao?: number | null;
+  tipoDesconto: string;
+  valorDesconto: number;
+  tipoPagamentoCartao: string;
+  numeroParcelas?: number | null;
   total: number;
   status: string;
   excluido: boolean;
@@ -79,6 +83,10 @@ export interface OrcamentoRequest {
   validadeDias?: number;
   valorVista: number;
   valorCartao?: number;
+  tipoDesconto: string;
+  valorDesconto: number;
+  tipoPagamentoCartao: string;
+  numeroParcelas?: number;
   itens: ItemOrcamentoRequest[];
 }
 

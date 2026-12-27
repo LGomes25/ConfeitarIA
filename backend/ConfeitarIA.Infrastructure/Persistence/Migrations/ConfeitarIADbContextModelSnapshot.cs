@@ -383,6 +383,9 @@ namespace ConfeitarIA.Infrastructure.Persistence.Migrations
                     b.Property<TimeSpan?>("HoraEntrega")
                         .HasColumnType("interval");
 
+                    b.Property<int?>("NumeroParcelas")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Observacoes")
                         .HasColumnType("text");
 
@@ -391,15 +394,31 @@ namespace ConfeitarIA.Infrastructure.Persistence.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
 
+                    b.Property<string>("TipoDesconto")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasDefaultValue("Valor")
+                        .HasColumnType("character varying(20)");
+
                     b.Property<string>("TipoEntrega")
                         .IsRequired()
                         .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("TipoPagamentoCartao")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasDefaultValue("SemCartao")
                         .HasColumnType("character varying(30)");
 
                     b.Property<int?>("ValidadeDias")
                         .HasColumnType("integer");
 
                     b.Property<decimal?>("ValorCartao")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("ValorDesconto")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 

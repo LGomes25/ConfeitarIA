@@ -33,6 +33,9 @@ public sealed class OrcamentoConfiguration : IEntityTypeConfiguration<ClienteOrc
         builder.Property(x => x.Status).HasMaxLength(30).IsRequired();
         builder.Property(x => x.ValorVista).HasPrecision(18, 2);
         builder.Property(x => x.ValorCartao).HasPrecision(18, 2);
+        builder.Property(x => x.TipoDesconto).HasMaxLength(20).IsRequired().HasDefaultValue("Valor");
+        builder.Property(x => x.ValorDesconto).HasPrecision(18, 2);
+        builder.Property(x => x.TipoPagamentoCartao).HasMaxLength(30).IsRequired().HasDefaultValue("SemCartao");
         builder.HasOne(x => x.Cliente).WithMany(x => x.Orcamentos).HasForeignKey(x => x.ClienteId).OnDelete(DeleteBehavior.Restrict);
         builder.HasMany(x => x.Itens).WithOne(x => x.Orcamento).HasForeignKey(x => x.OrcamentoId).OnDelete(DeleteBehavior.Cascade);
     }
