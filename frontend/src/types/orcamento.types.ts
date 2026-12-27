@@ -54,6 +54,7 @@ export interface Orcamento {
   horaEntrega?: string | null;
   tipoEntrega: string;
   enderecoEntrega?: string | null;
+  valorEntrega: number;
   validadeDias?: number | null;
   valorVista: number;
   valorCartao?: number | null;
@@ -74,6 +75,7 @@ export interface OrcamentoRequest {
   horaEntrega?: string;
   tipoEntrega: string;
   enderecoEntrega?: string;
+  valorEntrega: number;
   validadeDias?: number;
   valorVista: number;
   valorCartao?: number;

@@ -137,6 +137,15 @@ const addDays = (date: Date, amount: number) => {
 const dateKey = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
+const entregaEstaNoPassado = (data: string, hora: string, agora = new Date()) => {
+  if (!data) return false;
+  const hoje = dateKey(agora);
+  if (data < hoje) return true;
+  if (data > hoje || !hora) return false;
+  const horaAtual = `${String(agora.getHours()).padStart(2, '0')}:${String(agora.getMinutes()).padStart(2, '0')}`;
+  return hora < horaAtual;
+};
+
 const formatWeekRange = (start: Date, end: Date) => {
   const sameMonth = start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear();
   if (sameMonth) {
@@ -155,6 +164,8 @@ const formatWeekRangeCompact = (start: Date, end: Date) => {
     : `${formatter.format(start)}–${formatter.format(end)} ${end.getFullYear()}`;
 };
 
+const espacamentoCamposOrcamento = 1.5;
+const paddingSecaoOrcamento = { xs:1.5, sm:3 };
 const pedidoGridColumns = 'minmax(260px, 1.7fr) minmax(130px, 0.8fr) minmax(155px, 0.9fr) minmax(150px, 0.9fr) 48px';
 
 type ItemOrcamentoDraft = Omit<ItemOrcamentoRequest, 'valorUnitario'> & {
@@ -275,10 +286,14 @@ function ValorUnitarioPedido({
   value,
   onChange,
   ariaLabel,
+  label,
+  size = 'small',
 }: {
   value: number | '';
   onChange: (value: number | '') => void;
   ariaLabel: string;
+  label?: string;
+  size?: 'small' | 'medium';
 }) {
   const [emEdicao, setEmEdicao] = useState(false);
   const valorFormatado = value === '' ? '' : formatarValorMonetario(value);
@@ -316,8 +331,9 @@ function ValorUnitarioPedido({
   return (
     <TextField
       fullWidth
-      size="small"
+      size={size}
       type="text"
+      label={label}
       value={texto}
       onFocus={() => {
         setEmEdicao(true);
@@ -601,7 +617,7 @@ export function OrcamentoFormPage() {
   const [salvandoCliente, setSalvandoCliente] = useState(false);
   const [observacoes, setObservacoes] = useState('');
   const [tipoEntrega, setTipoEntrega] = useState('Retirada');
-  const [enderecoEntrega, setEnderecoEntrega] = useState('');
+  const [valorEntrega, setValorEntrega] = useState<number | ''>(0);
   const [dataEntrega, setDataEntrega] = useState('');
   const [horaEntrega, setHoraEntrega] = useState('');
   const [validade, setValidade] = useState('10');
@@ -661,7 +677,7 @@ export function OrcamentoFormPage() {
       setClienteSelecionado(orcamento.cliente);
       setObservacoes(orcamento.observacoes ?? '');
       setTipoEntrega(orcamento.tipoEntrega);
-      setEnderecoEntrega(orcamento.enderecoEntrega ?? '');
+      setValorEntrega(arredondarCentavos(orcamento.valorEntrega ?? 0));
       setDataEntrega(orcamento.dataEntrega?.substring(0, 10) ?? '');
       setHoraEntrega(orcamento.horaEntrega?.substring(0, 5) ?? '');
       setValidade(orcamento.validadeDias?.toString() ?? '');
@@ -790,6 +806,10 @@ export function OrcamentoFormPage() {
           .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
       );
       setClienteSelecionado(cliente);
+      if (clienteEmEdicaoId === null) {
+        setTipoEntrega(cliente.endereco?.trim() ? 'Entrega' : 'Retirada');
+        setValorEntrega(0);
+      }
       setDialogClienteOpen(false);
       setConfirmarEdicaoOpen(false);
     } catch (cause) {
@@ -824,7 +844,10 @@ export function OrcamentoFormPage() {
         throw new Error('Selecione um cliente válido antes de salvar o orçamento.');
       }
       if (status === 'Enviado' && !validade.trim()) throw new Error('Informe a validade antes de enviar o orçamento.');
-      if (tipoEntrega === 'Entrega' && !enderecoEntrega.trim()) throw new Error('Informe o endereço de entrega.');
+      if (tipoEntrega === 'Entrega' && valorEntrega === '') throw new Error('Informe o valor da entrega.');
+      if (entregaEstaNoPassado(dataEntrega, horaEntrega)) {
+        throw new Error('A data e a hora da entrega não podem estar no passado.');
+      }
       if (itens.some(item => item.valorUnitario === '')) throw new Error('Informe o valor unitário de todos os itens.');
       if (itens.some(item => !Number.isSafeInteger(item.quantidade) || item.quantidade < 1)) {
         throw new Error('As quantidades devem ser números inteiros a partir de 1.');
@@ -837,7 +860,8 @@ export function OrcamentoFormPage() {
         customerId:clienteSelecionado.id,
         observacoes,
         tipoEntrega,
-        enderecoEntrega:enderecoEntrega || undefined,
+        enderecoEntrega:tipoEntrega === 'Entrega' ? enderecoEntregaCliente || undefined : undefined,
+        valorEntrega:tipoEntrega === 'Entrega' ? arredondarCentavos(Number(valorEntrega) || 0) : 0,
         dataEntrega:dataEntrega || undefined, horaEntrega:horaEntrega || undefined, validadeDias:validade.trim()?Number(validade):undefined,
         valorVista:Number(valorVista), valorCartao:valorCartao===''?undefined:Number(valorCartao),
         itens: itens.map(item => ({
@@ -850,7 +874,17 @@ export function OrcamentoFormPage() {
     } catch(c) { setError(c instanceof Error ? c.message : getApiErrorMessage(c)); }
     finally { setSaving(false); }
   };
-  const total = arredondarCentavos(itens.reduce((sum, item) => sum + calcularSubtotalItem(item), 0));
+  const agora = new Date();
+  const hoje = dateKey(agora);
+  const horaAtual = `${String(agora.getHours()).padStart(2, '0')}:${String(agora.getMinutes()).padStart(2, '0')}`;
+  const dataEntregaPassada = Boolean(dataEntrega && dataEntrega < hoje);
+  const horaEntregaPassada = Boolean(dataEntrega === hoje && horaEntrega && horaEntrega < horaAtual);
+  const foraHorarioComercial = Boolean(horaEntrega && (horaEntrega < '09:00' || horaEntrega > '21:00'));
+  const enderecoEntregaCliente = clienteSelecionado?.endereco?.trim() ?? '';
+  const totalPedido = arredondarCentavos(itens.reduce((sum, item) => sum + calcularSubtotalItem(item), 0));
+  const totalOrcamento = arredondarCentavos(
+    totalPedido + (tipoEntrega === 'Entrega' ? Number(valorEntrega) || 0 : 0),
+  );
   const clienteBloqueado = !clienteSelecionado || Boolean(dadosFormularioError) || dadosFormularioLoading || orcamentoLoading;
   const clientesDisponiveis = clienteSelecionado && !clientes.some((cliente) => cliente.id === clienteSelecionado.id)
     ? [clienteSelecionado, ...clientes]
@@ -901,6 +935,8 @@ export function OrcamentoFormPage() {
                   return;
                 }
                 setClienteSelecionado(option);
+                setTipoEntrega(option.endereco?.trim() ? 'Entrega' : 'Retirada');
+                setValorEntrega(0);
                 setError(undefined);
                 setMensagemCliente(undefined);
               }}
@@ -971,14 +1007,14 @@ export function OrcamentoFormPage() {
           )}
         </Stack>
       </Paper>
-      <Paper sx={{ p:{ xs:1.5, sm:3 } }}>
+      <Paper sx={{ p:paddingSecaoOrcamento }}>
         <Typography variant="h6" sx={{ mb:2 }}>2. Pedido</Typography>
         {!clienteSelecionado && <Alert severity="info" sx={{ mb:2 }}>Selecione um cliente para prosseguir.</Alert>}
         <fieldset disabled={clienteBloqueado || saving} style={{ border:0, margin:0, minWidth:0, padding:0, opacity:clienteBloqueado ? 0.55 : 1 }}>
           <Box sx={{ overflowX:{ xs:'auto', sm:'visible' }, mb:2 }}>
             <Stack
               direction="row"
-              spacing={1.5}
+              spacing={espacamentoCamposOrcamento}
               alignItems="center"
               sx={{ minWidth:{ xs:700, sm:0 }, width:'100%' }}
             >
@@ -1034,7 +1070,7 @@ export function OrcamentoFormPage() {
                 sx={{
                   gridTemplateColumns:pedidoGridColumns,
                   display:'grid',
-                  gap:1.5,
+                  gap:espacamentoCamposOrcamento,
                   px:1,
                   py:1,
                   bgcolor:'action.hover',
@@ -1059,7 +1095,7 @@ export function OrcamentoFormPage() {
                       sx={{
                         display:'grid',
                         gridTemplateColumns:pedidoGridColumns,
-                        gap:1.5,
+                        gap:espacamentoCamposOrcamento,
                         alignItems:'center',
                         px:1,
                         py:1,
@@ -1130,28 +1166,118 @@ export function OrcamentoFormPage() {
           </Box>
           <Stack direction="row" justifyContent="flex-end" sx={{ pt:2, textAlign:'right' }}>
             <Typography variant="h6" fontWeight={800} sx={{ fontSize:{ xs:'1.1rem', sm:'1.25rem' } }}>
-              Total: {formatCurrency(total)}
+              Total: {formatCurrency(totalPedido)}
             </Typography>
           </Stack>
         </fieldset>
       </Paper>
-      <Paper sx={{ p:3 }}>
+      <Paper sx={{ p:paddingSecaoOrcamento }}>
         <Typography variant="h6" sx={{ mb:2 }}>3. Entrega</Typography>
-        {!clienteSelecionado && <Alert severity="info" sx={{ mb:2 }}>Selecione um cliente para prosseguir.</Alert>}
+        {(!clienteSelecionado || (tipoEntrega === 'Entrega' && !enderecoEntregaCliente) ||
+          foraHorarioComercial || dataEntregaPassada || horaEntregaPassada) && (
+          <Stack spacing={1} sx={{ mb:2 }}>
+            {!clienteSelecionado && <Alert severity="info">Selecione um cliente para prosseguir.</Alert>}
+            {tipoEntrega === 'Entrega' && !enderecoEntregaCliente && (
+              <Alert severity="warning">
+                Cliente sem endereço de entrega cadastrado. Por favor, atualize o cadastro do cliente ou informe os detalhes em Observações.
+              </Alert>
+            )}
+            {foraHorarioComercial && (
+              <Alert severity="info">
+                O horário selecionado está fora do horário comercial (09:00–21:00). Confirme a disponibilidade.
+              </Alert>
+            )}
+            {(dataEntregaPassada || horaEntregaPassada) && (
+              <Alert severity="error">A data e a hora da entrega não podem estar no passado.</Alert>
+            )}
+          </Stack>
+        )}
         <fieldset disabled={clienteBloqueado || saving} style={{ border:0, margin:0, minWidth:0, padding:0, opacity:clienteBloqueado ? 0.55 : 1 }}>
-          <Grid container spacing={2}>
-            <Grid xs={12}><TextField select fullWidth label="Tipo" value={tipoEntrega} onChange={e=>setTipoEntrega(e.target.value)}><MenuItem value="Retirada">Retirada</MenuItem><MenuItem value="Entrega">Entrega</MenuItem></TextField></Grid>
-            <Grid xs={6}><TextField fullWidth type="date" label="Data" value={dataEntrega} onChange={e=>setDataEntrega(e.target.value)} InputLabelProps={{shrink:true}} /></Grid>
-            <Grid xs={6}><TextField fullWidth type="time" label="Hora" value={horaEntrega} onChange={e=>setHoraEntrega(e.target.value)} InputLabelProps={{shrink:true}} /></Grid>
-            <Grid xs={12}><TextField fullWidth label="Endereço" value={enderecoEntrega} onChange={e=>setEnderecoEntrega(e.target.value)} /></Grid>
-            <Grid xs={12}><TextField fullWidth multiline rows={3} label="Observações" value={observacoes} onChange={e=>setObservacoes(e.target.value)} /></Grid>
-          </Grid>
+          <Box
+            sx={{
+              display:'grid',
+              gridTemplateColumns:{ xs:'minmax(0, 1fr)', sm:'repeat(12, minmax(0, 1fr))' },
+              gap:espacamentoCamposOrcamento,
+            }}
+          >
+            <Box sx={{ gridColumn:{ xs:'1 / -1', sm:'span 4' } }}>
+              <TextField
+                fullWidth
+                type="date"
+                label="Data"
+                value={dataEntrega}
+                onChange={e=>setDataEntrega(e.target.value)}
+                InputLabelProps={{shrink:true}}
+                inputProps={{ min:hoje }}
+                error={dataEntregaPassada}
+              />
+            </Box>
+            <Box sx={{ gridColumn:{ xs:'1 / -1', sm:'span 4' } }}>
+              <TextField
+                fullWidth
+                type="time"
+                label="Hora"
+                value={horaEntrega}
+                onChange={e=>setHoraEntrega(e.target.value)}
+                InputLabelProps={{shrink:true}}
+                error={horaEntregaPassada}
+              />
+            </Box>
+            <Box sx={{ gridColumn:{ xs:'1 / -1', sm:'span 4' } }}>
+              <TextField select fullWidth label="Tipo" value={tipoEntrega} onChange={e=>setTipoEntrega(e.target.value)}>
+                <MenuItem value="Retirada">Retirada</MenuItem>
+                <MenuItem value="Entrega">Entrega</MenuItem>
+              </TextField>
+            </Box>
+            {tipoEntrega === 'Entrega' && (
+              <>
+                <Box sx={{ gridColumn:{ xs:'1 / -1', md:'span 8' } }}>
+                  <TextField
+                    fullWidth
+                    label="Endereço"
+                    value={enderecoEntregaCliente || 'Não registrado'}
+                    InputProps={{ readOnly:true }}
+                    sx={!enderecoEntregaCliente ? {
+                      '& .MuiOutlinedInput-input': { color:'warning.dark', fontWeight:700 },
+                    } : undefined}
+                  />
+                </Box>
+                <Box sx={{ gridColumn:{ xs:'1 / -1', md:'span 4' } }}>
+                  <ValorUnitarioPedido
+                    value={valorEntrega}
+                    onChange={setValorEntrega}
+                    ariaLabel="Valor da entrega"
+                    label="Valor da entrega"
+                    size="medium"
+                  />
+                </Box>
+              </>
+            )}
+            <Box sx={{ gridColumn:'1 / -1' }}>
+              <TextField fullWidth multiline minRows={2} label="Observações" value={observacoes} onChange={e=>setObservacoes(e.target.value)} />
+            </Box>
+          </Box>
         </fieldset>
       </Paper>
       <Paper sx={{ p:3 }}>
         <Typography variant="h6" sx={{ mb:2 }}>4. Pagamento e validade</Typography>
         {!clienteSelecionado && <Alert severity="info" sx={{ mb:2 }}>Selecione um cliente para prosseguir.</Alert>}
         <fieldset disabled={clienteBloqueado || saving} style={{ border:0, margin:0, minWidth:0, padding:0, opacity:clienteBloqueado ? 0.55 : 1 }}>
+          <Paper variant="outlined" sx={{ p:2, mb:2, bgcolor:'action.hover' }}>
+            <Stack spacing={0.5} alignItems="flex-end">
+              <Typography variant="body2" color="text.secondary">
+                Itens do pedido: {formatCurrency(totalPedido)}
+              </Typography>
+              {tipoEntrega === 'Entrega' && (
+                <Typography variant="body2" color="text.secondary">
+                  Valor da entrega: {formatCurrency(Number(valorEntrega) || 0)}
+                </Typography>
+              )}
+              <Typography variant="h6" fontWeight={800} sx={{ fontSize:{ xs:'1.1rem', sm:'1.25rem' } }}>
+                Total do orçamento: {formatCurrency(totalOrcamento)}
+              </Typography>
+            </Stack>
+          </Paper>
           <Grid container spacing={2}>
             <Grid xs={12}><TextField fullWidth type="number" label="Valor à vista" value={valorVista} onChange={e=>setValorVista(e.target.value)} /></Grid>
             <Grid xs={12}><TextField fullWidth type="number" label="Valor no cartão" value={valorCartao} onChange={e=>setValorCartao(e.target.value)} /></Grid>
@@ -1276,7 +1402,10 @@ export function OrcamentoDetalhePage() {
     if(!data.validadeDias){setError('Informe a validade antes de gerar o PDF.');return}
     const card=data.valorCartao!=null?money(data.valorCartao):'Para pagamentos com cartão de crédito, consultar taxas.';
     const win=window.open('','_blank','width=900,height=700'); if(!win)return;
-    win.document.write(`<html><head><title>Orçamento ${data.id}</title></head><body style="font-family:Arial;padding:32px"><h1>Mi Cakes</h1><h2>Orçamento #${data.id}</h2><p><b>Cliente:</b> ${data.cliente.nome}<br>${data.cliente.telefone}</p><table width="100%" border="1" cellspacing="0" cellpadding="8"><tr><th>Item</th><th>Qtd.</th><th>Valor</th><th>Total</th></tr>${data.itens.map(i=>`<tr><td>${i.descricao}</td><td>${i.quantidade}</td><td>${money(i.valorUnitario)}</td><td>${money(i.total)}</td></tr>`).join('')}</table><h3>Total: ${money(data.total)}</h3><p><b>À vista:</b> ${money(data.valorVista)}<br><b>Cartão:</b> ${card}</p><p><b>Validade:</b> ${data.validadeDias} dias</p><p><b>Entrega:</b> ${data.tipoEntrega} ${data.enderecoEntrega??''}</p><p>${data.observacoes??''}</p></body></html>`);win.document.close();win.print();
+    const linhaEntrega = data.tipoEntrega === 'Entrega'
+      ? `<tr><td colspan="3">Valor da entrega</td><td>${money(data.valorEntrega)}</td></tr>`
+      : '';
+    win.document.write(`<html><head><title>Orçamento ${data.id}</title></head><body style="font-family:Arial;padding:32px"><h1>Mi Cakes</h1><h2>Orçamento #${data.id}</h2><p><b>Cliente:</b> ${data.cliente.nome}<br>${data.cliente.telefone}</p><table width="100%" border="1" cellspacing="0" cellpadding="8"><tr><th>Item</th><th>Qtd.</th><th>Valor</th><th>Total</th></tr>${data.itens.map(i=>`<tr><td>${i.descricao}</td><td>${i.quantidade}</td><td>${money(i.valorUnitario)}</td><td>${money(i.total)}</td></tr>`).join('')}${linhaEntrega}</table><h3>Total: ${money(data.total)}</h3><p><b>À vista:</b> ${money(data.valorVista)}<br><b>Cartão:</b> ${card}</p><p><b>Validade:</b> ${data.validadeDias} dias</p><p><b>Entrega:</b> ${data.tipoEntrega} ${data.enderecoEntrega??''}</p><p>${data.observacoes??''}</p></body></html>`);win.document.close();win.print();
   };
   if(error)return <Alert severity="error">{error}</Alert>; if(!data)return <LoadingState />;
   return <>
@@ -1284,7 +1413,7 @@ export function OrcamentoDetalhePage() {
     <PageHeader title={`Orçamento #${data.id}`} description={nomeClienteAdministrativo(data.cliente.nome, data.cliente.apelido)} action={<Stack direction="row" spacing={1}><Button variant="outlined" startIcon={<PrintRoundedIcon/>} onClick={imprimir}>PDF</Button><Button component={Link} to={`/orcamentos/${data.id}/editar`} variant="contained">Editar</Button></Stack>} />
     <Stack spacing={2}>
       <Paper sx={{p:3}}><Chip label={data.status} color={statusColor(data.status)} /><Typography sx={{mt:2}}><b>Cliente:</b> {nomeClienteAdministrativo(data.cliente.nome, data.cliente.apelido)} - {data.cliente.telefone}</Typography><Typography><b>Entrega:</b> {data.tipoEntrega}</Typography></Paper>
-      <Paper sx={{p:2,overflowX:'auto'}}><Table><TableHead><TableRow><TableCell>Item</TableCell><TableCell>Qtd.</TableCell><TableCell>Unitário</TableCell><TableCell>Total</TableCell></TableRow></TableHead><TableBody>{data.itens.map(i=><TableRow key={i.id}><TableCell>{i.descricao}</TableCell><TableCell>{i.quantidade}</TableCell><TableCell>{money(i.valorUnitario)}</TableCell><TableCell>{money(i.total)}</TableCell></TableRow>)}</TableBody></Table></Paper>
+      <Paper sx={{p:2,overflowX:'auto'}}><Table><TableHead><TableRow><TableCell>Item</TableCell><TableCell>Qtd.</TableCell><TableCell>Unitário</TableCell><TableCell>Total</TableCell></TableRow></TableHead><TableBody>{data.itens.map(i=><TableRow key={i.id}><TableCell>{i.descricao}</TableCell><TableCell>{i.quantidade}</TableCell><TableCell>{money(i.valorUnitario)}</TableCell><TableCell>{money(i.total)}</TableCell></TableRow>)}{data.tipoEntrega === 'Entrega' && <TableRow><TableCell colSpan={3}>Valor da entrega</TableCell><TableCell>{money(data.valorEntrega)}</TableCell></TableRow>}</TableBody></Table></Paper>
       <Grid container spacing={2}><Grid xs={12}><Card><CardContent><Typography>À vista</Typography><Typography variant="h5">{money(data.valorVista)}</Typography></CardContent></Card></Grid><Grid xs={12}><Card><CardContent><Typography>Cartão</Typography><Typography variant="h6">{data.valorCartao!=null?money(data.valorCartao):'Consultar taxas'}</Typography></CardContent></Card></Grid></Grid>
       <Stack direction={{xs:'column',sm:'row'}} spacing={1}>{['Enviado','Aprovado','Recusado','Vencido'].map(s=><Button key={s} variant={s==='Aprovado'?'contained':'outlined'} color={s==='Recusado'?'error':'primary'} onClick={()=>void mudar(s)}>{s}</Button>)}</Stack>
       {data.pedido&&<Alert severity="success">Pedido #{data.pedido.id} criado automaticamente. <Button component={Link} to={`/pedidos/${data.pedido.id}`}>Abrir ficha</Button></Alert>}

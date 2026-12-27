@@ -40,8 +40,8 @@ public sealed record ItemOrcamentoRequest
 }
 
 public sealed record OrcamentoDto(int Id, ClienteOrcamentoDto Cliente, string? Observacoes, DateTime? DataEntrega,
-    TimeSpan? HoraEntrega, string TipoEntrega, string? EnderecoEntrega, int? ValidadeDias, decimal ValorVista,
-    decimal? ValorCartao, decimal Total, string Status, bool Excluido, DateTimeOffset DataCriacao,
+    TimeSpan? HoraEntrega, string TipoEntrega, string? EnderecoEntrega, decimal ValorEntrega, int? ValidadeDias,
+    decimal ValorVista, decimal? ValorCartao, decimal Total, string Status, bool Excluido, DateTimeOffset DataCriacao,
     IReadOnlyList<ItemOrcamentoDto> Itens, PedidoDto? Pedido);
 
 public sealed record OrcamentoRequest
@@ -54,6 +54,7 @@ public sealed record OrcamentoRequest
     public TimeSpan? HoraEntrega { get; init; }
     public string TipoEntrega { get; init; } = "Retirada";
     public string? EnderecoEntrega { get; init; }
+    public decimal ValorEntrega { get; init; }
     public int? ValidadeDias { get; init; }
     public decimal ValorVista { get; init; }
     public decimal? ValorCartao { get; init; }

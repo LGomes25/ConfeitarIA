@@ -15,6 +15,8 @@ Sistema de gestão interna da Mi Cakes para insumos, compras, receitas, produtos
 
 Clientes usados em orçamentos são usuários ativos com perfil `Customer`; o formulário vincula ou cria a conta sem alterar os cadastros de produtos, receitas ou componentes.
 
+No orçamento, o endereço de entrega é carregado do cadastro do cliente e permanece somente para leitura. O valor da entrega é editável (padrão R$ 0,00); o subtotal do Pedido considera apenas os itens, enquanto o total final exibido em Pagamento e Validade inclui a entrega. Datas e horários passados são bloqueados no formulário, enquanto horários fora de 09:00–21:00 exibem um aviso não bloqueante.
+
 > Custos, preços, margens e subtotais são informações internas. Nunca devem aparecer em telas públicas, APIs públicas ou fichas PDF.
 
 ## Stack

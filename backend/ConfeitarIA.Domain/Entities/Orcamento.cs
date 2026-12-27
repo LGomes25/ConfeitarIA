@@ -12,6 +12,7 @@ public class Orcamento
     public TimeSpan? HoraEntrega { get; protected set; }
     public string TipoEntrega { get; protected set; } = "Retirada";
     public string? EnderecoEntrega { get; protected set; }
+    public decimal ValorEntrega { get; protected set; }
     public int? ValidadeDias { get; protected set; }
     public decimal ValorVista { get; protected set; }
     public decimal? ValorCartao { get; protected set; }
@@ -32,17 +33,19 @@ public class Orcamento
     }
 
     public void Atualizar(string? observacoes, DateTime? dataEntrega, TimeSpan? horaEntrega,
-        string tipoEntrega, string? enderecoEntrega, int? validadeDias, decimal valorVista, decimal? valorCartao)
+        string tipoEntrega, string? enderecoEntrega, int? validadeDias, decimal valorVista, decimal? valorCartao,
+        decimal valorEntrega)
     {
-        if (tipoEntrega == "Entrega" && string.IsNullOrWhiteSpace(enderecoEntrega))
-            throw new Exceptions.BusinessRuleException("O endereço é obrigatório para entrega.");
-        if (valorVista < 0 || (valorCartao.HasValue && valorCartao.Value < 0))
-            throw new Exceptions.BusinessRuleException("Os valores de pagamento não podem ser negativos.");
+        if (valorVista < 0 || (valorCartao.HasValue && valorCartao.Value < 0) || valorEntrega < 0)
+            throw new Exceptions.BusinessRuleException("Os valores do orçamento não podem ser negativos.");
         Observacoes = observacoes?.Trim();
         DataEntrega = dataEntrega;
         HoraEntrega = horaEntrega;
         TipoEntrega = tipoEntrega;
         EnderecoEntrega = string.IsNullOrWhiteSpace(enderecoEntrega) ? null : enderecoEntrega.Trim();
+        ValorEntrega = tipoEntrega == "Entrega"
+            ? decimal.Round(valorEntrega, 2, MidpointRounding.AwayFromZero)
+            : 0;
         ValidadeDias = validadeDias;
         ValorVista = valorVista;
         ValorCartao = valorCartao;

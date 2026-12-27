@@ -403,6 +403,12 @@ namespace ConfeitarIA.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<decimal>("ValorEntrega")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasDefaultValue(0m);
+
                     b.Property<decimal>("ValorVista")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");

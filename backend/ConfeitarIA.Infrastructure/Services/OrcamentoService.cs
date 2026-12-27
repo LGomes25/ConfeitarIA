@@ -229,7 +229,8 @@ public sealed class OrcamentoService : IOrcamentoService
 
         var orcamento = new Orcamento(clienteId);
         orcamento.Atualizar(request.Observacoes, request.DataEntrega, request.HoraEntrega,
-            request.TipoEntrega, request.EnderecoEntrega, request.ValidadeDias, request.ValorVista, request.ValorCartao);
+            request.TipoEntrega, request.EnderecoEntrega, request.ValidadeDias, request.ValorVista,
+            request.ValorCartao, request.ValorEntrega);
         _db.Orcamentos.Add(orcamento);
         await _db.SaveChangesAsync(ct);
         await SubstituirItensAsync(orcamento, request.Itens, ct);
@@ -243,7 +244,8 @@ public sealed class OrcamentoService : IOrcamentoService
             .SingleOrDefaultAsync(x => x.Id == id && !x.Excluido, ct)
             ?? throw new EntityNotFoundException(nameof(Orcamento), id);
         orcamento.Atualizar(request.Observacoes, request.DataEntrega, request.HoraEntrega,
-            request.TipoEntrega, request.EnderecoEntrega, request.ValidadeDias, request.ValorVista, request.ValorCartao);
+            request.TipoEntrega, request.EnderecoEntrega, request.ValidadeDias, request.ValorVista,
+            request.ValorCartao, request.ValorEntrega);
         await SubstituirItensAsync(orcamento, request.Itens, ct);
         await _db.SaveChangesAsync(ct);
         return (await ObterOrcamentoAsync(id, ct))!;
@@ -500,7 +502,8 @@ public sealed class OrcamentoService : IOrcamentoService
             new PedidoDto(x.Pedido.Id, x.Pedido.OrcamentoId, x.Pedido.StatusProducao, x.Pedido.ObservacoesProducao,
                 x.Pedido.Excluido, x.Pedido.DataCriacao);
         return new OrcamentoDto(x.Id, cliente, x.Observacoes, x.DataEntrega, x.HoraEntrega, x.TipoEntrega,
-            x.EnderecoEntrega, x.ValidadeDias, x.ValorVista, x.ValorCartao, itens.Sum(i => i.Total),
+            x.EnderecoEntrega, x.ValorEntrega, x.ValidadeDias, x.ValorVista, x.ValorCartao,
+            itens.Sum(i => i.Total) + x.ValorEntrega,
             x.Status, x.Excluido, x.DataCriacao, itens, pedido);
     }
 

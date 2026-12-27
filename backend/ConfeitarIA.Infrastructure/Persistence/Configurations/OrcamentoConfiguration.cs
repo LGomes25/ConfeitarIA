@@ -29,6 +29,7 @@ public sealed class OrcamentoConfiguration : IEntityTypeConfiguration<ClienteOrc
         builder.Property(x => x.Observacoes).HasColumnType("text");
         builder.Property(x => x.TipoEntrega).HasMaxLength(30).IsRequired();
         builder.Property(x => x.EnderecoEntrega).HasColumnType("text");
+        builder.Property(x => x.ValorEntrega).HasPrecision(18, 2).HasDefaultValue(0m);
         builder.Property(x => x.Status).HasMaxLength(30).IsRequired();
         builder.Property(x => x.ValorVista).HasPrecision(18, 2);
         builder.Property(x => x.ValorCartao).HasPrecision(18, 2);
