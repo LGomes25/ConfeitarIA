@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Alert, Autocomplete, Box, Button, Card, CardActionArea, CardContent, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Fade, FormControl, FormControlLabel, FormLabel, Grid, InputAdornment, InputLabel, MenuItem, OutlinedInput, Paper, Radio, RadioGroup, Select, Stack, Tab, Tabs, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography, IconButton } from '@mui/material';
+import { Alert, Autocomplete, Box, Button, Card, CardActionArea, CardContent, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Fade, FormControl, FormControlLabel, FormLabel, Grid, InputAdornment, InputLabel, MenuItem, OutlinedInput, Paper, Radio, RadioGroup, Select, Stack, Tab, Tabs, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography, IconButton } from '@mui/material';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
 import KeyboardArrowDownRoundedIcon from '@mui/icons-material/KeyboardArrowDownRounded';
@@ -12,6 +12,11 @@ import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import PersonOutlineRoundedIcon from '@mui/icons-material/PersonOutlineRounded';
+import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined';
+import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
+import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined';
+import CreditCardOutlinedIcon from '@mui/icons-material/CreditCardOutlined';
+import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { PageHeader } from '../../components/common/PageHeader';
 import { ErrorState, LoadingState, EmptyState } from '../../components/feedback/AsyncStates';
@@ -1771,15 +1776,118 @@ export function OrcamentoDetalhePage() {
     win.document.write(`<html><head><title>Orçamento ${data.id}</title></head><body style="font-family:Arial;padding:32px"><h1>Mi Cakes</h1><h2>Orçamento #${data.id}</h2><p><b>Cliente:</b> ${data.cliente.nome}<br>${data.cliente.telefone}</p><table width="100%" border="1" cellspacing="0" cellpadding="8"><tr><th>Item</th><th>Qtd.</th><th>Valor</th><th>Total</th></tr>${data.itens.map(i=>`<tr><td>${i.descricao}</td><td>${i.quantidade}</td><td>${money(i.valorUnitario)}</td><td>${money(i.total)}</td></tr>`).join('')}${linhaEntrega}${linhaDesconto}</table><h3>Total: ${money(data.total)}</h3><p><b>Pix / Dinheiro:</b> ${money(data.valorVista)}<br><b>Cartão:</b> ${card}</p><p><b>Validade:</b> ${data.validadeDias} dias</p><p><b>Entrega:</b> ${data.tipoEntrega} ${data.enderecoEntrega??''}</p><p>${data.observacoes??''}</p></body></html>`);win.document.close();win.print();
   };
   if(error)return <Alert severity="error">{error}</Alert>; if(!data)return <LoadingState />;
+  const criadoEm = new Date(data.dataCriacao);
+  const criadoEmTexto = Number.isNaN(criadoEm.getTime())
+    ? formatDate(data.dataCriacao)
+    : new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(criadoEm);
+  const validadeAte = data.validadeDias && !Number.isNaN(criadoEm.getTime())
+    ? new Date(criadoEm.getTime())
+    : undefined;
+  if (validadeAte && data.validadeDias) validadeAte.setDate(validadeAte.getDate() + data.validadeDias);
+  const validadeTexto = validadeAte && !Number.isNaN(validadeAte.getTime())
+    ? new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' }).format(validadeAte)
+    : 'Sem validade';
+  const tipoCartaoSelecionado = data.tipoPagamentoCartao ?? 'SemCartao';
+  const opcoesCartao = [
+    { valor: 'SemCartao', rotulo: 'Sem cartão' },
+    { valor: 'Debito', rotulo: 'Débito' },
+    { valor: 'CreditoAVista', rotulo: 'Crédito à Vista' },
+    { valor: 'CreditoParcelado', rotulo: 'Crédito Parcelado' },
+  ];
   return <>
     <Button component={Link} to="/orcamentos" startIcon={<ArrowBackRoundedIcon />} sx={{mb:2}}>Voltar</Button>
-    <PageHeader title={`Orçamento #${data.id}`} description={nomeClienteAdministrativo(data.cliente.nome, data.cliente.apelido)} action={<Stack direction="row" spacing={1}><Button variant="outlined" startIcon={<PrintRoundedIcon/>} onClick={imprimir}>PDF</Button><Button component={Link} to={`/orcamentos/${data.id}/editar`} variant="contained">Editar</Button></Stack>} />
+    <PageHeader
+      title={`Orçamento #${data.id} — ${nomeClienteAdministrativo(data.cliente.nome, data.cliente.apelido)}`}
+      action={<Stack direction="row" spacing={1}><Button variant="outlined" startIcon={<PrintRoundedIcon/>} onClick={imprimir}>PDF</Button><Button component={Link} to={`/orcamentos/${data.id}/editar`} variant="contained">Editar</Button></Stack>}
+    />
     <Stack spacing={2}>
-      <Paper sx={{p:3}}><Chip label={data.status} color={statusColor(data.status)} /><Typography sx={{mt:2}}><b>Cliente:</b> {nomeClienteAdministrativo(data.cliente.nome, data.cliente.apelido)} - {data.cliente.telefone}</Typography><Typography><b>Entrega:</b> {data.tipoEntrega}</Typography></Paper>
-      <Paper sx={{p:2,overflowX:'auto'}}><Table><TableHead><TableRow><TableCell>Item</TableCell><TableCell>Qtd.</TableCell><TableCell>Unitário</TableCell><TableCell>Total</TableCell></TableRow></TableHead><TableBody>{data.itens.map(i=><TableRow key={i.id}><TableCell>{i.descricao}</TableCell><TableCell>{i.quantidade}</TableCell><TableCell>{money(i.valorUnitario)}</TableCell><TableCell>{money(i.total)}</TableCell></TableRow>)}{data.tipoEntrega === 'Entrega' && <TableRow><TableCell colSpan={3}>Valor da entrega</TableCell><TableCell>{money(data.valorEntrega)}</TableCell></TableRow>}{data.valorDesconto > 0 && <TableRow><TableCell colSpan={3}>Desconto</TableCell><TableCell>-{money(descontoOrcamento)}</TableCell></TableRow>}</TableBody></Table></Paper>
-      <Grid container spacing={2}><Grid xs={12}><Card><CardContent><Typography>Pix / Dinheiro</Typography><Typography variant="h5">{money(data.valorVista)}</Typography></CardContent></Card></Grid><Grid xs={12}><Card><CardContent><Typography>Cartão{data.tipoPagamentoCartao === 'CreditoParcelado' && data.numeroParcelas ? ` — ${data.numeroParcelas}x` : ''}</Typography><Typography variant="h6">{data.valorCartao!=null?money(data.valorCartao):'Sem cartão'}</Typography></CardContent></Card></Grid></Grid>
-      <Stack direction={{xs:'column',sm:'row'}} spacing={1}>{['Enviado','Aprovado','Recusado','Vencido'].map(s=><Button key={s} variant={s==='Aprovado'?'contained':'outlined'} color={s==='Recusado'?'error':'primary'} onClick={()=>void mudar(s)}>{s}</Button>)}</Stack>
+      <Paper sx={{p:{xs:2,sm:2.5}}}>
+        <Stack direction={{xs:'column',sm:'row'}} spacing={{xs:1,sm:2}} alignItems={{sm:'center'}} useFlexGap flexWrap="wrap">
+          <Chip label={data.status} color={statusColor(data.status)} />
+          <Typography variant="body2"><b>Criado em:</b> {criadoEmTexto}</Typography>
+          <Typography variant="body2"><b>Válido até:</b> {validadeTexto}</Typography>
+          <Typography variant="body2"><b>Telefone:</b> {data.cliente.telefone}</Typography>
+        </Stack>
+      </Paper>
+
+      <Paper sx={{p:{xs:2,sm:3},bgcolor:'action.hover'}}>
+        <Stack direction="row" spacing={1} alignItems="center" sx={{mb:2}}>
+          <PaymentsOutlinedIcon color="primary" />
+          <Typography variant="h6" fontWeight={700}>Resumo do Orçamento</Typography>
+        </Stack>
+        <Stack spacing={1}>
+          <Stack direction="row" justifyContent="space-between" spacing={2}><Typography>Itens do pedido</Typography><Typography textAlign="right">{money(data.itens.reduce((sum, item) => sum + item.total, 0))}</Typography></Stack>
+          <Stack direction="row" justifyContent="space-between" spacing={2}><Typography>(+) Valor da entrega</Typography><Typography textAlign="right">{money(data.tipoEntrega === 'Entrega' ? data.valorEntrega : 0)}</Typography></Stack>
+          <Stack direction="row" justifyContent="space-between" spacing={2}><Typography>(=) Subtotal</Typography><Typography textAlign="right">{money(subtotalOrcamento)}</Typography></Stack>
+          {descontoOrcamento > 0 && <Stack direction="row" justifyContent="space-between" spacing={2}><Typography>(−) Desconto</Typography><Typography textAlign="right">−{money(descontoOrcamento)}</Typography></Stack>}
+          <Divider />
+          <Stack direction="row" justifyContent="space-between" spacing={2}>
+            <Typography fontWeight={700}>Total do orçamento</Typography>
+            <Typography fontWeight={700} variant="h6" color="primary.main" textAlign="right">{money(data.total)}</Typography>
+          </Stack>
+        </Stack>
+      </Paper>
+
+      <Paper sx={{p:{xs:1,sm:2},overflowX:'auto'}}>
+        <Stack direction="row" spacing={1} alignItems="center" sx={{px:{xs:1,sm:0},py:1}}>
+          <ShoppingCartOutlinedIcon color="primary" />
+          <Typography variant="h6" fontWeight={700}>Itens do Pedido</Typography>
+        </Stack>
+        <Table sx={{minWidth:560}}>
+          <TableHead><TableRow><TableCell>Descrição</TableCell><TableCell align="right">Qtd.</TableCell><TableCell align="right">Unitário</TableCell><TableCell align="right">Total</TableCell></TableRow></TableHead>
+          <TableBody>{data.itens.map(i=><TableRow key={i.id}><TableCell sx={{whiteSpace:'normal',overflowWrap:'anywhere'}}>{i.descricao}</TableCell><TableCell align="right">{i.quantidade}</TableCell><TableCell align="right">{money(i.valorUnitario)}</TableCell><TableCell align="right">{money(i.total)}</TableCell></TableRow>)}</TableBody>
+        </Table>
+      </Paper>
+
+      <Paper sx={{p:{xs:2,sm:3}}}>
+        <Stack direction="row" spacing={1} alignItems="center" sx={{mb:2}}>
+          <LocationOnOutlinedIcon color="primary" />
+          <Typography variant="h6" fontWeight={700}>Entrega</Typography>
+        </Stack>
+        <Stack spacing={1}>
+          <Typography><b>Tipo:</b> {data.tipoEntrega} <Box component="span" sx={{mx:1,color:'text.secondary'}}>·</Box><b>Data:</b> {data.dataEntrega ? formatDate(data.dataEntrega) : 'Não informada'} <Box component="span" sx={{mx:1,color:'text.secondary'}}>·</Box><b>Hora:</b> {data.horaEntrega?.slice(0,5) ?? 'Não informada'}</Typography>
+          {data.tipoEntrega === 'Entrega' && <Typography sx={{overflowWrap:'anywhere'}}><b>Endereço:</b> {data.enderecoEntrega?.trim() || 'Não registrado'}</Typography>}
+          {data.observacoes && <Typography sx={{overflowWrap:'anywhere'}}><b>Observações:</b> {data.observacoes}</Typography>}
+        </Stack>
+      </Paper>
+
+      <Paper sx={{p:{xs:2,sm:3}}}>
+        <Stack direction="row" spacing={1} alignItems="center" sx={{mb:2}}>
+          <CreditCardOutlinedIcon color="primary" />
+          <Typography variant="h6" fontWeight={700}>Forma de Pagamento</Typography>
+        </Stack>
+        <Stack spacing={1.5}>
+          <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={2}>
+            <Stack direction="row" spacing={1} alignItems="center">
+              <CheckCircleRoundedIcon color="success" fontSize="small" />
+              <Typography fontWeight={700}>Pix / Dinheiro</Typography>
+            </Stack>
+            <Typography fontWeight={700} textAlign="right">{money(data.valorVista)}</Typography>
+          </Stack>
+          <Divider />
+          {tipoCartaoSelecionado === 'SemCartao'
+            ? <Typography fontWeight={700}>Sem cartão</Typography>
+            : <Stack spacing={1}>
+              {opcoesCartao.map(opcao => {
+                const selecionada = opcao.valor === tipoCartaoSelecionado;
+                let valor = '—';
+                if (selecionada && data.valorCartao != null) {
+                  valor = money(data.valorCartao);
+                  if (opcao.valor === 'CreditoParcelado' && data.numeroParcelas) {
+                    valor += ` em ${data.numeroParcelas}x de ${money(data.valorCartao / data.numeroParcelas)}`;
+                  }
+                }
+                return <Stack key={opcao.valor} direction="row" justifyContent="space-between" spacing={2}>
+                  <Typography fontWeight={selecionada ? 700 : 400} color={selecionada ? 'text.primary' : 'text.secondary'}>{opcao.rotulo}</Typography>
+                  <Typography fontWeight={selecionada ? 700 : 400} color={selecionada ? 'text.primary' : 'text.secondary'} textAlign="right">{valor}</Typography>
+                </Stack>;
+              })}
+            </Stack>}
+        </Stack>
+      </Paper>
+
       {data.pedido&&<Alert severity="success">Pedido #{data.pedido.id} criado automaticamente. <Button component={Link} to={`/pedidos/${data.pedido.id}`}>Abrir ficha</Button></Alert>}
+      <Stack direction={{xs:'column',sm:'row'}} spacing={1}>{['Enviado','Aprovado','Recusado','Vencido'].map(s=><Button key={s} variant={s==='Aprovado'?'contained':'outlined'} color={s==='Recusado'?'error':'primary'} onClick={()=>void mudar(s)}>{s}</Button>)}</Stack>
     </Stack>
   </>;
 }
