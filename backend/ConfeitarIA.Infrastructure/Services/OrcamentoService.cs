@@ -1,8 +1,11 @@
 using ConfeitarIA.Application.DTOs;
 using ConfeitarIA.Application.Interfaces;
+using ConfeitarIA.Application.Services;
 using ConfeitarIA.Domain.Entities;
 using ConfeitarIA.Domain.Exceptions;
 using ConfeitarIA.Infrastructure.Persistence.Context;
+using ConfeitarIA.Infrastructure.Persistence.Entities;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace ConfeitarIA.Infrastructure.Services;
@@ -10,39 +13,150 @@ namespace ConfeitarIA.Infrastructure.Services;
 public sealed class OrcamentoService : IOrcamentoService
 {
     private readonly ConfeitarIADbContext _db;
-    public OrcamentoService(ConfeitarIADbContext db) => _db = db;
+    private readonly UserManager<ApplicationUser> _users;
+
+    public OrcamentoService(ConfeitarIADbContext db, UserManager<ApplicationUser> users)
+    {
+        _db = db;
+        _users = users;
+    }
 
     public async Task<IReadOnlyList<ClienteOrcamentoDto>> ListarClientesAsync(CancellationToken ct)
     {
-        return await _db.ClientesOrcamento.AsNoTracking().Where(x => !x.Excluido)
-            .OrderBy(x => x.Nome).Select(x => new ClienteOrcamentoDto(x.Id, x.Nome, x.Telefone, x.Endereco,
-                x.CustomerId, x.Ativo, x.DataCriacao)).ToListAsync(ct);
+        var customerIds = (await _users.GetUsersInRoleAsync("Customer"))
+            .Where(user => user.Ativo)
+            .Select(user => user.Id)
+            .ToArray();
+        if (customerIds.Length == 0) return [];
+
+        var users = await _db.Users.AsNoTracking()
+            .Include(user => user.Enderecos)
+            .Where(user => customerIds.Contains(user.Id) && user.Ativo)
+            .ToListAsync(ct);
+        return await MapearClientesAsync(users, ct);
     }
 
-    public async Task<ClienteOrcamentoDto> CriarClienteAsync(ClienteOrcamentoRequest request, CancellationToken ct)
+    public async Task<ClienteOrcamentoResultadoDto> CriarClienteAsync(ClienteOrcamentoRequest request, CancellationToken ct)
     {
-        var normalizado = request.Telefone.Replace(" ", "").Replace("-", "").Replace("(", "").Replace(")", "");
-        var customer = await _db.Users.AsNoTracking().Where(x => x.PhoneNumber != null)
-            .FirstOrDefaultAsync(x => x.PhoneNumber == normalizado || x.PhoneNumber == request.Telefone, ct);
-        var cliente = new ClienteOrcamento(request.Nome, request.Telefone, request.Endereco,
-            request.CustomerId ?? customer?.Id);
-        _db.ClientesOrcamento.Add(cliente);
+        var nome = request.Nome.Trim();
+        var apelido = string.IsNullOrWhiteSpace(request.Apelido) ? null : request.Apelido.Trim();
+        var email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim();
+        var telefone = PhoneNormalizer.Normalize(request.Telefone)
+            ?? throw new BusinessRuleException("Informe um telefone válido com DDD.");
+
+        await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+        var userByPhone = await _db.Users.SingleOrDefaultAsync(user => user.PhoneNumber == telefone, ct);
+        var userByEmail = email is null ? null : await _users.FindByEmailAsync(email);
+        if (userByPhone is not null && userByEmail is not null && userByPhone.Id != userByEmail.Id)
+            throw new BusinessRuleException("O telefone e o email pertencem a contas diferentes. Confira os dados informados.");
+
+        var existingUser = userByPhone ?? userByEmail;
+        if (existingUser is not null)
+        {
+            if (!await _users.IsInRoleAsync(existingUser, "Customer"))
+                throw new BusinessRuleException("Já existe uma conta com esse telefone ou email, mas ela não possui perfil Customer.");
+            if (!existingUser.Ativo)
+                throw new BusinessRuleException("A conta Customer encontrada está inativa.");
+
+            var existingUserId = existingUser.Id;
+            existingUser = await _db.Users.Include(user => user.Enderecos)
+                .SingleAsync(user => user.Id == existingUserId, ct);
+            var mapping = await ObterOuCriarVinculoAsync(existingUser.Id, ct);
+            var existingDto = ToCliente(existingUser, mapping);
+            await transaction.CommitAsync(ct);
+            var message = userByPhone is not null
+                ? $"Já existe um cliente cadastrado com este telefone: {FormatarTelefone(existingUser.PhoneNumber ?? telefone)}. Dados carregados automaticamente."
+                : $"Já existe um cliente cadastrado com este e-mail: {existingUser.Email ?? email}. Dados carregados automaticamente.";
+            return new ClienteOrcamentoResultadoDto(existingDto, true, message);
+        }
+
+        var customer = new ApplicationUser
+        {
+            UserName = email ?? telefone,
+            Email = email,
+            PhoneNumber = telefone,
+            NomeApelido = nome,
+            Apelido = apelido,
+            Ativo = true,
+            LockoutEnabled = true
+        };
+        var createResult = await _users.CreateAsync(customer);
+        if (!createResult.Succeeded)
+            throw new BusinessRuleException(IdentityErrors(createResult));
+
+        var roleResult = await _users.AddToRoleAsync(customer, "Customer");
+        if (!roleResult.Succeeded)
+            throw new BusinessRuleException(IdentityErrors(roleResult));
+
+        var endereco = request.Endereco?.Trim();
+        if (!string.IsNullOrWhiteSpace(endereco))
+        {
+            if (endereco.Length > 200)
+                throw new BusinessRuleException("O endereço deve ter no máximo 200 caracteres.");
+            customer.Enderecos.Add(new Endereco
+            {
+                UsuarioId = customer.Id,
+                Tipo = "Entrega",
+                Logradouro = endereco
+            });
+        }
+
+        var newMapping = new ClienteOrcamento(customer.Id);
+        _db.ClientesOrcamento.Add(newMapping);
         await _db.SaveChangesAsync(ct);
-        return ToCliente(cliente);
+        await transaction.CommitAsync(ct);
+
+        var dto = ToCliente(customer, newMapping);
+        return new ClienteOrcamentoResultadoDto(dto, false, "Cliente cadastrado e selecionado.");
     }
 
-    public async Task<ClienteOrcamentoDto?> ObterClienteAsync(int id, CancellationToken ct) =>
-        await _db.ClientesOrcamento.AsNoTracking().Where(x => x.Id == id && !x.Excluido)
-            .Select(x => new ClienteOrcamentoDto(x.Id, x.Nome, x.Telefone, x.Endereco, x.CustomerId, x.Ativo, x.DataCriacao))
-            .SingleOrDefaultAsync(ct);
-
-    public async Task<ClienteOrcamentoDto> AtualizarClienteAsync(int id, ClienteOrcamentoRequest request, CancellationToken ct)
+    public async Task<ClienteOrcamentoDto?> ObterClienteAsync(int id, CancellationToken ct)
     {
-        var cliente = await _db.ClientesOrcamento.SingleOrDefaultAsync(x => x.Id == id && !x.Excluido, ct)
-            ?? throw new EntityNotFoundException(nameof(ClienteOrcamento), id);
-        cliente.Atualizar(request.Nome, request.Telefone, request.Endereco, request.CustomerId);
-        await _db.SaveChangesAsync(ct);
-        return ToCliente(cliente);
+        var mapping = await _db.ClientesOrcamento.AsNoTracking()
+            .SingleOrDefaultAsync(client => client.Id == id && !client.Excluido, ct);
+        if (mapping?.CustomerId is null) return null;
+
+        var user = await _db.Users.AsNoTracking().Include(item => item.Enderecos)
+            .SingleOrDefaultAsync(item => item.Id == mapping.CustomerId, ct);
+        return user is null ? null : ToCliente(user, mapping);
+    }
+
+    public async Task<ClienteOrcamentoDto> AtualizarClienteAsync(
+        string customerId,
+        ClienteOrcamentoRequest request,
+        CancellationToken ct)
+    {
+        var user = await _users.FindByIdAsync(customerId)
+            ?? throw new EntityNotFoundException(nameof(ApplicationUser), customerId);
+        if (!await _users.IsInRoleAsync(user, "Customer"))
+            throw new BusinessRuleException("Somente contas Customer podem ser editadas como clientes de orçamento.");
+
+        var email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim();
+        var telefone = PhoneNormalizer.Normalize(request.Telefone)
+            ?? throw new BusinessRuleException("Informe um telefone válido com DDD.");
+        var emailOwner = email is null ? null : await _users.FindByEmailAsync(email);
+        var phoneOwner = await _db.Users.SingleOrDefaultAsync(item => item.PhoneNumber == telefone, ct);
+        if ((emailOwner is not null && emailOwner.Id != user.Id) ||
+            (phoneOwner is not null && phoneOwner.Id != user.Id))
+            throw new BusinessRuleException("O telefone ou email informado já pertence a outra conta.");
+
+        await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+        user.Apelido = string.IsNullOrWhiteSpace(request.Apelido) ? null : request.Apelido.Trim();
+        user.NomeApelido = request.Nome.Trim();
+        user.Email = email;
+        user.PhoneNumber = telefone;
+        user.UserName = email ?? telefone;
+        var updateResult = await _users.UpdateAsync(user);
+        if (!updateResult.Succeeded)
+            throw new BusinessRuleException(IdentityErrors(updateResult));
+
+        await AtualizarEnderecoEntregaAsync(user.Id, request.Endereco, ct);
+        var mapping = await ObterOuCriarVinculoAsync(user.Id, ct);
+        await transaction.CommitAsync(ct);
+
+        var updatedUser = await _db.Users.AsNoTracking().Include(item => item.Enderecos)
+            .SingleAsync(item => item.Id == user.Id, ct);
+        return ToCliente(updatedUser, mapping);
     }
 
     public async Task InativarClienteAsync(int id, CancellationToken ct)
@@ -59,31 +173,61 @@ public sealed class OrcamentoService : IOrcamentoService
             .Where(x => !x.Excluido);
         if (!string.IsNullOrWhiteSpace(status)) query = query.Where(x => x.Status == status);
         var itens = await query.OrderByDescending(x => x.DataCriacao).ToListAsync(ct);
-        return itens.Select(ToOrcamento).ToList();
+        return await MapearOrcamentosAsync(itens, ct);
     }
 
     public async Task<OrcamentoDto?> ObterOrcamentoAsync(int id, CancellationToken ct)
     {
         var orcamento = await _db.Orcamentos.AsNoTracking().Include(x => x.Cliente).Include(x => x.Itens).Include(x => x.Pedido)
             .SingleOrDefaultAsync(x => x.Id == id && !x.Excluido, ct);
-        return orcamento is null ? null : ToOrcamento(orcamento);
+        if (orcamento is null) return null;
+        var mapped = await MapearOrcamentosAsync([orcamento], ct);
+        return mapped[0];
     }
 
     public async Task<OrcamentoDto> CriarOrcamentoAsync(OrcamentoRequest request, CancellationToken ct)
     {
-        var clienteId = request.ClienteId;
-        if (!clienteId.HasValue)
+        int clienteId;
+        if (!string.IsNullOrWhiteSpace(request.CustomerId))
         {
-            if (request.Cliente is null) throw new BusinessRuleException("Selecione ou cadastre um cliente antes de criar o orçamento.");
-            var cliente = new ClienteOrcamento(request.Cliente.Nome, request.Cliente.Telefone, request.Cliente.Endereco, request.Cliente.CustomerId);
-            _db.ClientesOrcamento.Add(cliente);
-            await _db.SaveChangesAsync(ct);
-            clienteId = cliente.Id;
+            await ValidarCustomerAsync(request.CustomerId);
+            if (request.ClienteId.HasValue)
+            {
+                var mappingExists = await _db.ClientesOrcamento.AnyAsync(
+                    client => client.Id == request.ClienteId.Value
+                        && client.CustomerId == request.CustomerId
+                        && !client.Excluido,
+                    ct);
+                if (!mappingExists)
+                    throw new BusinessRuleException("O vínculo do cliente não corresponde ao usuário selecionado.");
+                clienteId = request.ClienteId.Value;
+            }
+            else
+            {
+                clienteId = (await ObterOuCriarVinculoAsync(request.CustomerId, ct)).Id;
+            }
         }
-        if (!await _db.ClientesOrcamento.AnyAsync(x => x.Id == clienteId && !x.Excluido, ct))
-            throw new EntityNotFoundException(nameof(ClienteOrcamento), clienteId.Value);
+        else if (request.ClienteId.HasValue)
+        {
+            var mappingExists = await _db.ClientesOrcamento.AnyAsync(
+                client => client.Id == request.ClienteId.Value && !client.Excluido && client.CustomerId != null,
+                ct);
+            if (!mappingExists)
+                throw new EntityNotFoundException(nameof(ClienteOrcamento), request.ClienteId.Value);
+            clienteId = request.ClienteId.Value;
+        }
+        else if (request.Cliente is not null)
+        {
+            var result = await CriarClienteAsync(request.Cliente, ct);
+            clienteId = result.Cliente.ClienteOrcamentoId
+                ?? throw new BusinessRuleException("Não foi possível vincular o cliente ao orçamento.");
+        }
+        else
+        {
+            throw new BusinessRuleException("Selecione ou cadastre um cliente antes de criar o orçamento.");
+        }
 
-        var orcamento = new Orcamento(clienteId.Value);
+        var orcamento = new Orcamento(clienteId);
         orcamento.Atualizar(request.Observacoes, request.DataEntrega, request.HoraEntrega,
             request.TipoEntrega, request.EnderecoEntrega, request.ValidadeDias, request.ValorVista, request.ValorCartao);
         _db.Orcamentos.Add(orcamento);
@@ -150,14 +294,26 @@ public sealed class OrcamentoService : IOrcamentoService
         var pedidos = await _db.Pedidos.AsNoTracking().Include(x => x.Orcamento).ThenInclude(x => x!.Cliente)
             .Include(x => x.Orcamento).ThenInclude(x => x!.Itens)
             .Where(x => !x.Excluido).ToListAsync(ct);
+        var customerIds = pedidos.Select(pedido => pedido.Orcamento?.Cliente?.CustomerId)
+            .Where(customerId => customerId is not null)
+            .Select(customerId => customerId!)
+            .Distinct()
+            .ToArray();
+        var customerNames = customerIds.Length == 0
+            ? new Dictionary<string, string>()
+            : await _db.Users.AsNoTracking()
+                .Where(user => customerIds.Contains(user.Id))
+                .ToDictionaryAsync(user => user.Id, user => user.NomeApelido, ct);
         var hoje = DateTime.UtcNow.Date;
         var dias = Enumerable.Range(0, 7).Select(i => {
             var data = hoje.AddDays(i);
-            var dataPedidos = pedidos.Where(p => p.Orcamento?.DataEntrega?.Date == data).Select(ToPedidoDashboard).ToList();
+            var dataPedidos = pedidos.Where(p => p.Orcamento?.DataEntrega?.Date == data)
+                .Select(pedido => ToPedidoDashboard(pedido, customerNames)).ToList();
             return new { data = data.ToString("yyyy-MM-dd"), pedidos = dataPedidos };
         }).ToList();
         var pendencias = pedidos.Where(x => x.StatusProducao != "Entregue / Retirado")
-            .OrderBy(x => x.Orcamento!.DataEntrega).Select(ToPedidoDashboard).ToList();
+            .OrderBy(x => x.Orcamento!.DataEntrega)
+            .Select(pedido => ToPedidoDashboard(pedido, customerNames)).ToList();
         var atrasados = pendencias.Where(x => x.DataEntrega.HasValue && x.DataEntrega.Value.Date < hoje).ToList();
         return new { semana = dias, pendencias, atrasados };
     }
@@ -177,14 +333,154 @@ public sealed class OrcamentoService : IOrcamentoService
         }
     }
 
-    private static ClienteOrcamentoDto ToCliente(ClienteOrcamento x) =>
-        new(x.Id, x.Nome, x.Telefone, x.Endereco, x.CustomerId, x.Ativo, x.DataCriacao);
-
-    private static OrcamentoDto ToOrcamento(Orcamento x)
+    private async Task<IReadOnlyList<OrcamentoDto>> MapearOrcamentosAsync(
+        IReadOnlyList<Orcamento> orcamentos,
+        CancellationToken ct)
     {
-        var cliente = x.Cliente is null
-            ? new ClienteOrcamentoDto(x.ClienteId, "", "", null, null, true, DateTimeOffset.UtcNow)
-            : ToCliente(x.Cliente);
+        var customerIds = orcamentos.Select(orcamento => orcamento.Cliente?.CustomerId)
+            .Where(customerId => customerId is not null)
+            .Select(customerId => customerId!)
+            .Distinct()
+            .ToArray();
+        var customers = customerIds.Length == 0
+            ? new Dictionary<string, ApplicationUser>()
+            : await _db.Users.AsNoTracking().Include(user => user.Enderecos)
+                .Where(user => customerIds.Contains(user.Id))
+                .ToDictionaryAsync(user => user.Id, ct);
+        return orcamentos.Select(orcamento =>
+        {
+            var customerId = orcamento.Cliente?.CustomerId;
+            var customer = customerId is not null && customers.TryGetValue(customerId, out var user)
+                ? user
+                : null;
+            return ToOrcamento(orcamento, customer);
+        }).ToList();
+    }
+
+    private async Task<IReadOnlyList<ClienteOrcamentoDto>> MapearClientesAsync(
+        IReadOnlyList<ApplicationUser> customers,
+        CancellationToken ct)
+    {
+        var ids = customers.Select(user => user.Id).ToArray();
+        var mappings = await _db.ClientesOrcamento.AsNoTracking()
+            .Where(client => client.CustomerId != null && ids.Contains(client.CustomerId) && !client.Excluido)
+            .OrderBy(client => client.Id)
+            .ToListAsync(ct);
+        var mappingsByCustomerId = mappings
+            .GroupBy(client => client.CustomerId!)
+            .ToDictionary(group => group.Key, group => group.First());
+        return customers.OrderBy(user => user.NomeApelido, StringComparer.CurrentCultureIgnoreCase)
+            .Select(user => ToCliente(
+                user,
+                mappingsByCustomerId.TryGetValue(user.Id, out var mapping) ? mapping : null))
+            .ToList();
+    }
+
+    private async Task<ClienteOrcamento> ObterOuCriarVinculoAsync(string customerId, CancellationToken ct)
+    {
+        var mapping = await _db.ClientesOrcamento
+            .OrderBy(client => client.Id)
+            .FirstOrDefaultAsync(client => client.CustomerId == customerId && !client.Excluido, ct);
+        if (mapping is not null) return mapping;
+
+        mapping = new ClienteOrcamento(customerId);
+        _db.ClientesOrcamento.Add(mapping);
+        await _db.SaveChangesAsync(ct);
+        return mapping;
+    }
+
+    private async Task ValidarCustomerAsync(string customerId)
+    {
+        var customer = await _users.FindByIdAsync(customerId)
+            ?? throw new EntityNotFoundException(nameof(ApplicationUser), customerId);
+        if (!customer.Ativo || !await _users.IsInRoleAsync(customer, "Customer"))
+            throw new BusinessRuleException("Selecione uma conta Customer ativa.");
+    }
+
+    private async Task AtualizarEnderecoEntregaAsync(string customerId, string? endereco, CancellationToken ct)
+    {
+        var address = await _db.Enderecos.SingleOrDefaultAsync(
+            item => item.UsuarioId == customerId && item.Tipo == "Entrega",
+            ct);
+        var value = string.IsNullOrWhiteSpace(endereco) ? null : endereco.Trim();
+        if (string.Equals(value, address is null ? null : FormatarEndereco(address), StringComparison.Ordinal))
+            return;
+        if (value?.Length > 200)
+            throw new BusinessRuleException("O endereço deve ter no máximo 200 caracteres.");
+
+        if (address is null)
+        {
+            if (value is not null)
+                _db.Enderecos.Add(new Endereco { UsuarioId = customerId, Tipo = "Entrega", Logradouro = value });
+        }
+        else
+        {
+            address.Logradouro = value;
+            address.Numero = null;
+            address.Complemento = null;
+            address.Bairro = null;
+            address.Cidade = null;
+            address.UF = null;
+            address.CEP = null;
+        }
+        await _db.SaveChangesAsync(ct);
+    }
+
+    private static string IdentityErrors(IdentityResult result) =>
+        string.Join(" ", result.Errors.Select(error => error.Description));
+
+    private static string FormatarTelefone(string telefone)
+    {
+        var digits = new string(telefone.Where(char.IsDigit).ToArray());
+        if (digits.StartsWith("55", StringComparison.Ordinal) && digits.Length is 12 or 13)
+        {
+            var local = digits[2..];
+            return $"+55 {FormatarTelefoneLocal(local)}";
+        }
+        return digits.Length is 10 or 11 ? FormatarTelefoneLocal(digits) : telefone;
+    }
+
+    private static string FormatarTelefoneLocal(string digits)
+    {
+        var subscriber = digits[2..];
+        var formattedSubscriber = subscriber.Length == 9
+            ? $"{subscriber[..5]}-{subscriber[5..]}"
+            : $"{subscriber[..4]}-{subscriber[4..]}";
+        return $"({digits[..2]}) {formattedSubscriber}";
+    }
+
+    private static ClienteOrcamentoDto ToCliente(ApplicationUser user, ClienteOrcamento? mapping)
+    {
+        var address = user.Enderecos.FirstOrDefault(item => item.Tipo == "Entrega");
+        return new ClienteOrcamentoDto(
+            user.Id,
+            mapping?.Id,
+            user.NomeApelido,
+            user.Apelido,
+            user.Email,
+            user.PhoneNumber,
+            address is null ? null : FormatarEndereco(address),
+            user.Ativo,
+            user.DataCriacao);
+    }
+
+    private static string? FormatarEndereco(Endereco address)
+    {
+        var logradouroNumero = string.Join(", ", new[] { address.Logradouro, address.Numero }
+            .Where(part => !string.IsNullOrWhiteSpace(part)));
+        var cidadeUf = string.Join("/", new[] { address.Cidade, address.UF }
+            .Where(part => !string.IsNullOrWhiteSpace(part)));
+        var parts = new[] { logradouroNumero, address.Bairro, cidadeUf, address.Complemento };
+        var value = string.Join(" — ", parts.Where(part => !string.IsNullOrWhiteSpace(part)));
+        return value.Length == 0 ? null : value;
+    }
+
+    private static OrcamentoDto ToOrcamento(Orcamento x, ApplicationUser? user)
+    {
+        var cliente = user is null
+            ? new ClienteOrcamentoDto(string.Empty, x.Cliente?.Id ?? x.ClienteId, "", null, null, null, null,
+                false, x.DataCriacao)
+            : ToCliente(user, x.Cliente);
         var itens = x.Itens.Where(i => !i.Excluido).Select(i =>
             new ItemOrcamentoDto(i.Id, i.TipoReferencia, i.ProdutoId, i.ReceitaId, i.ComponenteId,
                 i.Descricao, i.Quantidade, i.ValorUnitario, i.Quantidade * i.ValorUnitario)).ToList();
@@ -196,16 +492,19 @@ public sealed class OrcamentoService : IOrcamentoService
             x.Status, x.Excluido, x.DataCriacao, itens, pedido);
     }
 
-    private static dynamic ToPedidoDashboard(Pedido x)
+    private static dynamic ToPedidoDashboard(Pedido x, IReadOnlyDictionary<string, string> customerNames)
     {
         var o = x.Orcamento;
+        var customerId = o?.Cliente?.CustomerId;
         return new
         {
             id = x.Id,
             orcamentoId = x.OrcamentoId,
             statusProducao = x.StatusProducao,
             observacoesProducao = x.ObservacoesProducao,
-            clienteNome = o?.Cliente?.Nome,
+            clienteNome = customerId is not null && customerNames.TryGetValue(customerId, out var name)
+                ? name
+                : null,
             dataEntrega = o?.DataEntrega,
             horaEntrega = o?.HoraEntrega,
             tipoEntrega = o?.TipoEntrega,

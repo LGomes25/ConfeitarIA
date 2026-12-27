@@ -3,15 +3,47 @@ import type { DadosSessao, Endereco, EnderecoForm, MeuPerfil, PerfilAcesso, Usua
 
 export interface CadastroInput {
   nomeApelido: string;
-  email: string;
-  telefone: string;
+  email: string | null;
+  telefone: string | null;
   senha: string;
   notificarPorWhatsApp: boolean;
   notificarPorEmail: boolean;
 }
 
-export async function cadastrar(input: CadastroInput): Promise<void> {
-  await api.post('/auth/cadastro', input);
+export interface CadastroResultado {
+  contaExistente: boolean;
+  tipoConta: 'SemSenha' | 'ComSenha' | null;
+  campoIdentificado: 'Email' | 'Telefone' | null;
+  valorIdentificado: string | null;
+  mensagem: string;
+}
+
+export interface CodigoDefinicaoSenhaResultado {
+  sucesso: boolean;
+  codigoDemo?: string;
+}
+
+export async function cadastrar(input: CadastroInput): Promise<CadastroResultado> {
+  const { data } = await api.post<CadastroResultado>('/auth/cadastro', input);
+  return data;
+}
+
+export async function solicitarCodigoDefinicaoSenha(
+  identificador: string,
+): Promise<CodigoDefinicaoSenhaResultado> {
+  const { data } = await api.post<CodigoDefinicaoSenhaResultado>(
+    '/auth/codigo-definicao-senha',
+    { identificador },
+  );
+  return data;
+}
+
+export async function definirSenhaSemSenha(
+  identificador: string,
+  codigo: string,
+  novaSenha: string,
+): Promise<void> {
+  await api.post('/auth/definir-senha-sem-senha', { identificador, codigo, novaSenha });
 }
 
 export async function login(tipoLogin: 'Email' | 'Telefone', identificador: string, senha: string): Promise<DadosSessao> {

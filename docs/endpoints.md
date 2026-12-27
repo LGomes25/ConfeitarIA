@@ -10,9 +10,13 @@ Os contratos completos e os schemas são disponíveis no Swagger da API. Esta p�
 | `POST` | `/api/auth/login` | autenticar |
 | `POST` | `/api/auth/refresh` | renovar sessão |
 | `POST` | `/api/auth/logout` | encerrar sessão |
+| `POST` | `/api/auth/codigo-definicao-senha` | solicitar código para conta sem senha |
+| `POST` | `/api/auth/definir-senha-sem-senha` | validar código e definir senha |
 | `POST` | `/api/auth/esqueci-senha` | solicitar recuperação |
 | `POST` | `/api/auth/redefinir-senha` | redefinir senha |
 | `POST` | `/api/auth/trocar-senha` | trocar senha autenticada |
+
+O cadastro público aceita email e telefone opcionais, mas exige ao menos um dos dois. Quando um contato já pertence a uma conta, `/api/auth/cadastro` retorna `contaExistente`, `tipoConta` (`SemSenha` ou `ComSenha`), `campoIdentificado`, `valorIdentificado` e uma mensagem orientando o próximo passo. Para contas sem senha, a tela de cadastro solicita um código por `/api/auth/codigo-definicao-senha` e o valida em `/api/auth/definir-senha-sem-senha`. Em desenvolvimento, a API retorna o código de demonstração `123456`, sem enviá-lo por contato; nos demais ambientes, armazena o hash do código por 15 minutos e tenta WhatsApp antes do fallback por e-mail. Contas com senha mantêm os links para login e o fluxo padrão de recuperação (`/api/auth/esqueci-senha` e `/api/auth/redefinir-senha`).
 
 ## Insumos e compras
 
@@ -96,11 +100,11 @@ Todos os endpoints desta seção exigem perfil `Admin` ou `Manager`.
 
 | Método | Rota | Finalidade |
 |---|---|---|
-| `GET` | `/api/clientes-orcamento` | listar clientes de orçamento |
-| `POST` | `/api/clientes-orcamento` | cadastrar cliente |
-| `GET` | `/api/clientes-orcamento/{id}` | detalhar cliente |
-| `PUT` | `/api/clientes-orcamento/{id}` | editar cliente |
-| `DELETE` | `/api/clientes-orcamento/{id}` | inativar cliente |
+| `GET` | `/api/clientes-orcamento` | listar usuários ativos com perfil `Customer` (ID Identity e ID opcional do vínculo de orçamento) |
+| `POST` | `/api/clientes-orcamento` | criar User `Customer` e vínculo ou reutilizar conta correspondente por telefone/email |
+| `GET` | `/api/clientes-orcamento/{id}` | detalhar cliente pelo ID numérico do vínculo |
+| `PUT` | `/api/clientes-orcamento/{customerId}` | atualizar dados do usuário `Customer` pelo ID Identity |
+| `DELETE` | `/api/clientes-orcamento/{id}` | inativar vínculo de cliente |
 | `GET` | `/api/orcamentos` | listar orçamentos |
 | `POST` | `/api/orcamentos` | criar rascunho ou orçamento |
 | `GET` | `/api/orcamentos/{id}` | detalhar orçamento |
@@ -111,3 +115,5 @@ Todos os endpoints desta seção exigem perfil `Admin` ou `Manager`.
 | `GET` | `/api/pedidos/{id}` | detalhar pedido |
 | `PATCH` | `/api/pedidos/{id}/status` | atualizar produção e observações |
 | `GET` | `/api/orcamentos/dashboard` | dados do planner semanal e pendências |
+
+O `POST /api/clientes-orcamento` recebe `nome`, `telefone`, `email`, `endereco` e `apelido` opcionais (campos opcionais vazios são enviados como `null`). Retorna `{ cliente, jaCadastrado, mensagem }`; em caso de correspondência, verifica telefone antes de email, não mescla dados e informa qual campo encontrou. O apelido é um dado interno: aparece apenas nos endpoints administrativos desta seção, não é incluído no perfil/autenticação do cliente e não deve ser usado em documentos impressos ou notificações. O campo `cliente.endereco` contém apenas o endereço do tipo `Entrega`. O `POST /api/orcamentos` recebe `customerId` e pode receber também `clienteId`, que deve corresponder ao vínculo daquele usuário.

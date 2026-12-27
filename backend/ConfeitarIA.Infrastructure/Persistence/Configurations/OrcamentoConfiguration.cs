@@ -1,4 +1,5 @@
 using ConfeitarIA.Domain.Entities;
+using ConfeitarIA.Infrastructure.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -11,11 +12,14 @@ public sealed class OrcamentoConfiguration : IEntityTypeConfiguration<ClienteOrc
     {
         builder.ToTable("clientes_orcamento");
         builder.HasKey(x => x.Id);
-        builder.Property(x => x.Nome).HasMaxLength(200).IsRequired();
-        builder.Property(x => x.Telefone).HasMaxLength(30).IsRequired();
-        builder.Property(x => x.Endereco).HasColumnType("text");
         builder.Property(x => x.CustomerId).HasMaxLength(450);
-        builder.HasIndex(x => x.Telefone);
+        builder.HasIndex(x => x.CustomerId)
+            .IsUnique()
+            .HasFilter("\"CustomerId\" IS NOT NULL AND \"Excluido\" = false");
+        builder.HasOne<ApplicationUser>()
+            .WithMany()
+            .HasForeignKey(x => x.CustomerId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 
     public void Configure(EntityTypeBuilder<Orcamento> builder)

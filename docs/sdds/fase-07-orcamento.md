@@ -4,14 +4,15 @@
 **Data:** 13/12/2026
 
 ## 1. OBJETIVO
-Desenvolver um módulo completamente separado para a gestão de orçamentos e pedidos, sem alterar nenhum cadastro, custo, receita, componente, produto ou ficha já existente no sistema. O módulo deve permitir a criação, edição, envio, aprovação, recusa e vencimento de orçamentos, com conversão automática para pedido quando aprovado, além de um dashboard/planner para acompanhamento da produção e entregas.
+Desenvolver um módulo separado para a gestão de orçamentos e pedidos, sem alterar cadastros operacionais de custos, receitas, componentes, produtos ou fichas. Os dados cadastrais de clientes são integrados aos usuários com perfil `Customer`. O módulo deve permitir a criação, edição, envio, aprovação, recusa e vencimento de orçamentos, com conversão automática para pedido quando aprovado, além de um dashboard/planner para acompanhamento da produção e entregas.
 
 ## 2. PREMISSAS
-- ✅ **Módulo independente:** não altera nada que já está implementado
+- ✅ **Módulo independente:** não altera os dados de produtos, custos, receitas, componentes ou fichas já implementados
 - ✅ **Consumo de dados existentes:** pode ler produtos, receitas e componentes já cadastrados para compor o orçamento
 - ✅ **Valores sobrescritos:** os valores usados no orçamento são específicos daquele orçamento e não modificam os cadastros originais
 - ✅ **Preservação de histórico:** todos os orçamentos e pedidos devem ser mantidos permanentemente, sem exclusão física (soft delete)
-- ✅ **Vinculação futura:** preparado para se conectar com o perfil `Customer` da Fase 2
+- ✅ **Migração de unificação:** os orçamentos e pedidos de teste existentes são inativados (soft delete) antes da remoção dos dados de cliente duplicados; novos registros continuam preservados por soft delete
+- ✅ **Clientes integrados:** a fonte de clientes é o cadastro de usuários com perfil `Customer`; `ClienteOrcamento` mantém o vínculo usado pelos orçamentos
 - ✅ **Permissões:** apenas `Admin` e `Manager` possuem acesso administrativo ao módulo
 - ✅ **Padrões visuais:** manter layout, cores, tipografia e componentes já existentes no sistema
 - ✅ **Responsividade:** telas totalmente adaptáveis para desktop, tablets e celulares
@@ -30,9 +31,11 @@ Desenvolver um módulo completamente separado para a gestão de orçamentos e pe
 ## 4. DETALHAMENTO DAS FUNCIONALIDADES
 
 ### 4.1 Cliente
-- **Cliente existente:** dropdown com registros salvos; ao selecionar, carrega automaticamente nome, telefone e endereço
-- **Cliente novo:** formulário de cadastro, **obrigatório salvar o cliente ANTES de liberar a montagem dos itens do orçamento**
-- **Vinculação inteligente:** o sistema verifica pelo telefone se já existe um `Customer` cadastrado para unir o histórico
+- **Cliente existente:** o dropdown consulta usuários ativos com perfil `Customer`; ao selecionar, carrega nome, email, telefone e endereço do tipo `Entrega`
+- **Cliente novo:** formulário cria uma conta `Customer` sem senha inicial e um vínculo `ClienteOrcamento`; email e endereço são opcionais, e a recuperação de senha existente permite definir a senha posteriormente
+- **Vinculação inteligente:** antes da criação, o sistema verifica telefone e depois email; uma conta `Customer` correspondente é reutilizada com mensagem que identifica o campo coincidente, sem mesclar os dados enviados com o cadastro existente; dados conflitantes de contas diferentes são rejeitados
+- **Endereço de entrega do cliente:** exibido no formato `Logradouro, Número — Bairro — Cidade/UF — Complemento`; endereço residencial não é usado como alternativa
+- **Identificadores:** a API expõe o ID Identity do usuário e, quando já existe, o ID numérico do vínculo `ClienteOrcamento`
 
 ### 4.2 Itens do Orçamento
 - Pode selecionar produtos, receitas e componentes já cadastrados no sistema

@@ -2,19 +2,18 @@ namespace ConfeitarIA.Domain.Entities;
 
 public class ClienteOrcamento
 {
-    protected ClienteOrcamento() => Nome = string.Empty;
-
-    public ClienteOrcamento(string nome, string telefone, string? endereco, string? customerId = null)
+    protected ClienteOrcamento()
     {
-        Atualizar(nome, telefone, endereco, customerId);
+    }
+
+    public ClienteOrcamento(string customerId)
+    {
+        Atualizar(customerId);
         DataCriacao = DateTime.UtcNow;
         DataUltimaAlteracao = DataCriacao;
     }
 
     public int Id { get; protected set; }
-    public string Nome { get; protected set; } = string.Empty;
-    public string Telefone { get; protected set; } = string.Empty;
-    public string? Endereco { get; protected set; }
     public string? CustomerId { get; protected set; }
     public bool Ativo { get; protected set; } = true;
     public bool Excluido { get; protected set; }
@@ -22,14 +21,12 @@ public class ClienteOrcamento
     public DateTimeOffset DataUltimaAlteracao { get; protected set; }
     public virtual ICollection<Orcamento> Orcamentos { get; protected set; } = new List<Orcamento>();
 
-    public void Atualizar(string nome, string telefone, string? endereco, string? customerId = null)
+    public void Atualizar(string customerId)
     {
-        if (string.IsNullOrWhiteSpace(nome)) throw new Exceptions.BusinessRuleException("O nome do cliente é obrigatório.");
-        if (string.IsNullOrWhiteSpace(telefone)) throw new Exceptions.BusinessRuleException("O telefone do cliente é obrigatório.");
-        Nome = nome.Trim();
-        Telefone = telefone.Trim();
-        Endereco = string.IsNullOrWhiteSpace(endereco) ? null : endereco.Trim();
-        CustomerId = customerId;
+        if (string.IsNullOrWhiteSpace(customerId)) throw new Exceptions.BusinessRuleException("O usuário Customer é obrigatório.");
+        CustomerId = customerId.Trim();
+        Ativo = true;
+        Excluido = false;
         DataUltimaAlteracao = DateTime.UtcNow;
     }
 

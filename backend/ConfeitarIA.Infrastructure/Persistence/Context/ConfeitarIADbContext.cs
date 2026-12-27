@@ -15,6 +15,7 @@ public class ConfeitarIADbContext : IdentityDbContext<ApplicationUser>
     public DbSet<RegistroCompra> RegistrosCompra => Set<RegistroCompra>();
     public DbSet<Endereco> Enderecos => Set<Endereco>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<CodigoVerificacaoSenha> CodigosVerificacaoSenha => Set<CodigoVerificacaoSenha>();
     public DbSet<Componente> Componentes => Set<Componente>();
     public DbSet<ReceitaCompleta> ReceitasCompletas => Set<ReceitaCompleta>();
     public DbSet<ItemReceita> ItensReceita => Set<ItemReceita>();
@@ -35,6 +36,7 @@ public class ConfeitarIADbContext : IdentityDbContext<ApplicationUser>
         modelBuilder.Entity<ApplicationUser>(entity =>
         {
             entity.Property(user => user.NomeApelido).HasMaxLength(100).IsRequired();
+            entity.Property(user => user.Apelido).HasMaxLength(100);
             entity.Property(user => user.Email).HasMaxLength(150);
             entity.Property(user => user.PhoneNumber).HasMaxLength(20);
             entity.HasIndex(user => user.NormalizedEmail)
@@ -69,6 +71,17 @@ public class ConfeitarIADbContext : IdentityDbContext<ApplicationUser>
             entity.HasOne(token => token.Usuario)
                 .WithMany(user => user.RefreshTokens)
                 .HasForeignKey(token => token.UsuarioId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<CodigoVerificacaoSenha>(entity =>
+        {
+            entity.ToTable("CodigosVerificacaoSenha");
+            entity.HasKey(code => code.UsuarioId);
+            entity.Property(code => code.UsuarioId).HasMaxLength(450);
+            entity.Property(code => code.CodigoHash).HasMaxLength(500).IsRequired();
+            entity.HasOne<ApplicationUser>()
+                .WithMany()
+                .HasForeignKey(code => code.UsuarioId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }

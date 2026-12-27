@@ -1,13 +1,19 @@
+using System.Globalization;
+using System.Security.Cryptography;
 using System.Security.Claims;
 using ConfeitarIA.API.Services;
 using ConfeitarIA.Application.DTOs;
 using ConfeitarIA.Application.Interfaces;
+using ConfeitarIA.Application.Services;
 using ConfeitarIA.Infrastructure.Persistence.Context;
 using ConfeitarIA.Infrastructure.Persistence.Entities;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace ConfeitarIA.API.Controllers;
 
@@ -20,25 +26,33 @@ public sealed class AuthController : ControllerBase
     private readonly ConfeitarIADbContext _db;
     private readonly JwtTokenService _tokens;
     private readonly INotificationService _notifications;
+    private readonly IWebHostEnvironment _environment;
+    private readonly ILogger<AuthController> _logger;
 
     public AuthController(
         UserManager<ApplicationUser> users,
         ConfeitarIADbContext db,
         JwtTokenService tokens,
-        INotificationService notifications)
+        INotificationService notifications,
+        IWebHostEnvironment environment,
+        ILogger<AuthController> logger)
     {
         _users = users;
         _db = db;
         _tokens = tokens;
         _notifications = notifications;
+        _environment = environment;
+        _logger = logger;
     }
 
     [AllowAnonymous]
     [HttpPost("cadastro")]
-    public async Task<IActionResult> Cadastro(CadastroRequest request)
+    public async Task<ActionResult<CadastroResultadoDto>> Cadastro(
+        CadastroRequest request,
+        CancellationToken cancellationToken)
     {
         var email = NormalizeOptional(request.Email);
-        var phone = NormalizePhone(request.Telefone);
+        var phone = PhoneNormalizer.Normalize(request.Telefone);
         if (email is null && phone is null)
         {
             return BadRequest(new ProblemDetails
@@ -53,15 +67,48 @@ public sealed class AuthController : ControllerBase
             ModelState.AddModelError(nameof(request.Telefone), "Informe um telefone válido.");
             return ValidationProblem(ModelState);
         }
-        if (email is not null && await _users.FindByEmailAsync(email) is not null)
+
+        var userByEmail = email is null ? null : await _users.FindByEmailAsync(email);
+        var userByPhone = phone is null
+            ? null
+            : await _db.Users.SingleOrDefaultAsync(user => user.PhoneNumber == phone, cancellationToken);
+        if (userByEmail is not null && userByPhone is not null && userByEmail.Id != userByPhone.Id)
         {
-            ModelState.AddModelError(nameof(request.Email), "Este email já está cadastrado.");
-            return ValidationProblem(ModelState);
+            return Conflict(new ProblemDetails
+            {
+                Title = "Os contatos informados pertencem a contas diferentes",
+                Detail = "Confira o email e o telefone ou entre em contato com o atendimento.",
+                Status = StatusCodes.Status409Conflict
+            });
         }
-        if (phone is not null && await PhoneInUseAsync(phone))
+
+        var existingUser = userByEmail ?? userByPhone;
+        if (existingUser is not null)
         {
-            ModelState.AddModelError(nameof(request.Telefone), "Este telefone já está cadastrado.");
-            return ValidationProblem(ModelState);
+            if (!existingUser.Ativo)
+            {
+                return Conflict(new ProblemDetails
+                {
+                    Title = "Conta indisponível",
+                    Detail = "Entre em contato com o atendimento para obter ajuda com esta conta.",
+                    Status = StatusCodes.Status409Conflict
+                });
+            }
+
+            var campoIdentificado = userByEmail is not null ? "Email" : "Telefone";
+            var valorIdentificado = campoIdentificado == "Email"
+                ? existingUser.Email ?? email!
+                : existingUser.PhoneNumber ?? phone!;
+            var tipoConta = string.IsNullOrEmpty(existingUser.PasswordHash) ? "SemSenha" : "ComSenha";
+            var mensagem = tipoConta == "SemSenha"
+                ? "Já encontramos seu cadastro! Sua conta foi criada anteriormente quando solicitou um orçamento. Clique abaixo para definir sua senha e acessar."
+                : $"Já existe uma conta ativa com este {(campoIdentificado == "Email" ? "e-mail" : "telefone")}. Se você esqueceu sua senha, utilize a opção 'Esqueci minha senha' na tela de login. Caso precise de ajuda, entre em contato com nosso atendimento.";
+            return Ok(new CadastroResultadoDto(
+                true,
+                tipoConta,
+                campoIdentificado,
+                valorIdentificado,
+                mensagem));
         }
 
         var user = new ApplicationUser
@@ -96,7 +143,12 @@ public sealed class AuthController : ControllerBase
                 statusCode: StatusCodes.Status500InternalServerError);
         }
 
-        return Ok(new { mensagem = "Conta criada com sucesso! Já pode entrar." });
+        return Ok(new CadastroResultadoDto(
+            false,
+            null,
+            null,
+            null,
+            "Conta criada com sucesso! Já pode entrar."));
     }
 
     [AllowAnonymous]
@@ -106,7 +158,7 @@ public sealed class AuthController : ControllerBase
         var identifier = request.TipoLogin.Equals("Email", StringComparison.OrdinalIgnoreCase)
             ? NormalizeOptional(request.Identificador)
             : request.TipoLogin.Equals("Telefone", StringComparison.OrdinalIgnoreCase)
-                ? NormalizePhone(request.Identificador)
+                ? PhoneNormalizer.Normalize(request.Identificador)
                 : null;
         if (identifier is null)
         {
@@ -205,6 +257,159 @@ public sealed class AuthController : ControllerBase
     }
 
     [AllowAnonymous]
+    [HttpPost("codigo-definicao-senha")]
+    public async Task<IActionResult> SolicitarCodigoDefinicaoSenha(
+        SolicitarCodigoDefinicaoSenhaRequest request,
+        CancellationToken cancellationToken)
+    {
+        var user = await FindUserByIdentifierAsync(request.Identificador, cancellationToken);
+        if (user is null || !user.Ativo || !string.IsNullOrEmpty(user.PasswordHash))
+        {
+            return BadRequest(new { mensagem = "Não foi possível iniciar a definição de senha. Confira os dados da conta." });
+        }
+
+        if (string.Equals(_environment.EnvironmentName, Environments.Development, StringComparison.OrdinalIgnoreCase))
+        {
+            return Ok(new { sucesso = true, codigoDemo = "123456" });
+        }
+
+        var codigo = RandomNumberGenerator.GetInt32(100_000, 1_000_000)
+            .ToString(CultureInfo.InvariantCulture);
+        var codigoArmazenado = await _db.CodigosVerificacaoSenha
+            .SingleOrDefaultAsync(item => item.UsuarioId == user.Id, cancellationToken);
+        if (codigoArmazenado is null)
+        {
+            codigoArmazenado = new CodigoVerificacaoSenha { UsuarioId = user.Id };
+            _db.CodigosVerificacaoSenha.Add(codigoArmazenado);
+        }
+
+        codigoArmazenado.CodigoHash = _users.PasswordHasher.HashPassword(user, codigo);
+        codigoArmazenado.ExpiraEm = DateTimeOffset.UtcNow.AddMinutes(15);
+        codigoArmazenado.Tentativas = 0;
+        await _db.SaveChangesAsync(cancellationToken);
+
+        var mensagem = $"Use este código para definir sua senha: {codigo}. Ele expira em 15 minutos.";
+        var enviado = false;
+        if (!string.IsNullOrWhiteSpace(user.PhoneNumber))
+        {
+            try
+            {
+                await _notifications.EnviarWhatsAppAsync(user.PhoneNumber, mensagem, cancellationToken);
+                enviado = true;
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                _logger.LogWarning(exception, "Falha ao enviar código de definição de senha por WhatsApp para o usuário {UserId}.", user.Id);
+            }
+        }
+
+        if (!enviado && !string.IsNullOrWhiteSpace(user.Email))
+        {
+            try
+            {
+                await _notifications.EnviarEmailAsync(
+                    user.Email,
+                    "Código para definição de senha - ConfeitarIA",
+                    mensagem,
+                    cancellationToken);
+                enviado = true;
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                _logger.LogError(exception, "Falha ao enviar código de definição de senha por email para o usuário {UserId}.", user.Id);
+                _db.CodigosVerificacaoSenha.Remove(codigoArmazenado);
+                await _db.SaveChangesAsync(cancellationToken);
+                return Problem(
+                    title: "Não foi possível enviar o código.",
+                    detail: "Tente novamente mais tarde ou entre em contato com o atendimento.",
+                    statusCode: StatusCodes.Status503ServiceUnavailable);
+            }
+        }
+
+        if (!enviado)
+        {
+            _db.CodigosVerificacaoSenha.Remove(codigoArmazenado);
+            await _db.SaveChangesAsync(cancellationToken);
+            return Problem(
+                title: "Não foi possível enviar o código.",
+                detail: "Não há um canal de contato disponível para esta conta.",
+                statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+
+        return Ok(new { sucesso = true });
+    }
+
+    [AllowAnonymous]
+    [HttpPost("definir-senha-sem-senha")]
+    public async Task<IActionResult> DefinirSenhaSemSenha(
+        DefinirSenhaSemSenhaRequest request,
+        CancellationToken cancellationToken)
+    {
+        var user = await FindUserByIdentifierAsync(request.Identificador, cancellationToken);
+        if (user is null || !user.Ativo || !string.IsNullOrEmpty(user.PasswordHash))
+        {
+            return BadRequest(new { mensagem = "O código é inválido ou expirou. Solicite um novo código." });
+        }
+
+        CodigoVerificacaoSenha? codigoArmazenado = null;
+        if (string.Equals(_environment.EnvironmentName, Environments.Development, StringComparison.OrdinalIgnoreCase))
+        {
+            if (request.Codigo != "123456")
+            {
+                return BadRequest(new { mensagem = "O código é inválido ou expirou. Solicite um novo código." });
+            }
+        }
+        else
+        {
+            codigoArmazenado = await _db.CodigosVerificacaoSenha
+                .SingleOrDefaultAsync(item => item.UsuarioId == user.Id, cancellationToken);
+            if (codigoArmazenado is null)
+            {
+                return BadRequest(new { mensagem = "O código é inválido ou expirou. Solicite um novo código." });
+            }
+            if (codigoArmazenado.ExpiraEm <= DateTimeOffset.UtcNow || codigoArmazenado.Tentativas >= 5)
+            {
+                _db.CodigosVerificacaoSenha.Remove(codigoArmazenado);
+                await _db.SaveChangesAsync(cancellationToken);
+                return BadRequest(new { mensagem = "O código é inválido ou expirou. Solicite um novo código." });
+            }
+
+            var resultadoVerificacao = _users.PasswordHasher.VerifyHashedPassword(
+                user,
+                codigoArmazenado.CodigoHash,
+                request.Codigo);
+            if (resultadoVerificacao == PasswordVerificationResult.Failed)
+            {
+                codigoArmazenado.Tentativas++;
+                if (codigoArmazenado.Tentativas >= 5)
+                {
+                    _db.CodigosVerificacaoSenha.Remove(codigoArmazenado);
+                }
+                await _db.SaveChangesAsync(cancellationToken);
+                return BadRequest(new { mensagem = "O código é inválido ou expirou. Solicite um novo código." });
+            }
+        }
+
+        var resultadoSenha = await _users.AddPasswordAsync(user, request.NovaSenha);
+        if (!resultadoSenha.Succeeded)
+        {
+            return BadRequest(new
+            {
+                mensagem = string.Join(" ", resultadoSenha.Errors.Select(error => TranslateIdentityError(error.Code)))
+            });
+        }
+
+        user.SenhaTemporaria = false;
+        if (codigoArmazenado is not null)
+        {
+            _db.CodigosVerificacaoSenha.Remove(codigoArmazenado);
+        }
+        await RevokeAllRefreshTokensAsync(user.Id, cancellationToken);
+        await _db.SaveChangesAsync(cancellationToken);
+        return Ok(new { mensagem = "Senha definida com sucesso. Você já pode entrar." });
+    }
+
+    [AllowAnonymous]
     [HttpPost("esqueci-senha")]
     public async Task<IActionResult> EsqueciSenha(
         RecuperarSenhaRequest request,
@@ -300,35 +505,17 @@ public sealed class AuthController : ControllerBase
         {
             return await _users.FindByEmailAsync(email);
         }
-        var phone = NormalizePhone(identifier);
+        var phone = PhoneNormalizer.Normalize(identifier);
         return phone is null
             ? null
             : await _db.Users.SingleOrDefaultAsync(user => user.PhoneNumber == phone, cancellationToken);
     }
-
-    private async Task<bool> PhoneInUseAsync(string phone) =>
-        await _db.Users.AnyAsync(user => user.PhoneNumber == phone);
 
     private async Task RevokeAllRefreshTokensAsync(string userId, CancellationToken cancellationToken)
     {
         await _db.RefreshTokens
             .Where(token => token.UsuarioId == userId && token.RevogadoEm == null)
             .ExecuteUpdateAsync(setters => setters.SetProperty(token => token.RevogadoEm, DateTime.UtcNow), cancellationToken);
-    }
-
-    public static string? NormalizePhone(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return null;
-        }
-        if (value.Any(character => !char.IsDigit(character) && character is not '+' and not '(' and not ')' and not '-' and not ' '))
-        {
-            return null;
-        }
-
-        var digits = new string(value.Where(char.IsDigit).ToArray());
-        return digits.Length is >= 10 and <= 13 ? digits : null;
     }
 
     private static string? NormalizeOptional(string? value) =>

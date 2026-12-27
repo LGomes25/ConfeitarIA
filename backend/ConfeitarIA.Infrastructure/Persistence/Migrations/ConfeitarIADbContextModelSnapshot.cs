@@ -43,25 +43,14 @@ namespace ConfeitarIA.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("DataUltimaAlteracao")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("Endereco")
-                        .HasColumnType("text");
-
                     b.Property<bool>("Excluido")
                         .HasColumnType("boolean");
 
-                    b.Property<string>("Nome")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.Property<string>("Telefone")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("character varying(30)");
-
                     b.HasKey("Id");
 
-                    b.HasIndex("Telefone");
+                    b.HasIndex("CustomerId")
+                        .IsUnique()
+                        .HasFilter("\"CustomerId\" IS NOT NULL AND \"Excluido\" = false");
 
                     b.ToTable("clientes_orcamento", (string)null);
                 });
@@ -799,6 +788,10 @@ namespace ConfeitarIA.Infrastructure.Persistence.Migrations
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Apelido")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<bool>("Ativo")
                         .HasColumnType("boolean");
 
@@ -880,6 +873,28 @@ namespace ConfeitarIA.Infrastructure.Persistence.Migrations
                         .HasFilter("\"PhoneNumber\" IS NOT NULL");
 
                     b.ToTable("AspNetUsers", (string)null);
+                });
+
+            modelBuilder.Entity("ConfeitarIA.Infrastructure.Persistence.Entities.CodigoVerificacaoSenha", b =>
+                {
+                    b.Property<string>("UsuarioId")
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.Property<string>("CodigoHash")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTimeOffset>("ExpiraEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Tentativas")
+                        .HasColumnType("integer");
+
+                    b.HasKey("UsuarioId");
+
+                    b.ToTable("CodigosVerificacaoSenha", (string)null);
                 });
 
             modelBuilder.Entity("ConfeitarIA.Infrastructure.Persistence.Entities.Endereco", b =>
@@ -1097,6 +1112,14 @@ namespace ConfeitarIA.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("ConfeitarIA.Domain.Entities.ClienteOrcamento", b =>
+                {
+                    b.HasOne("ConfeitarIA.Infrastructure.Persistence.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("ConfeitarIA.Domain.Entities.HistoricoPrecificacaoProduto", b =>
                 {
                     b.HasOne("ConfeitarIA.Domain.Entities.Produto", "Produto")
@@ -1238,6 +1261,15 @@ namespace ConfeitarIA.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Insumo");
+                });
+
+            modelBuilder.Entity("ConfeitarIA.Infrastructure.Persistence.Entities.CodigoVerificacaoSenha", b =>
+                {
+                    b.HasOne("ConfeitarIA.Infrastructure.Persistence.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ConfeitarIA.Infrastructure.Persistence.Entities.Endereco", b =>

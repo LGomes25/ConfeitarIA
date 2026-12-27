@@ -4,22 +4,25 @@
 **Data:** 13/12/2026
 
 ## ⚠️ REGRA FUNDAMENTAL
-> **NÃO ALTERAR NENHUMA FUNCIONALIDADE JÁ IMPLEMENTADA.** Este módulo é completamente novo e separado. Você só pode LER os dados de produtos, receitas e componentes existentes, mas NÃO pode modificá-los.
+> Não alterar funcionalidades de produtos, receitas, componentes, custos ou fichas. Para clientes de orçamento, usar e atualizar os dados do usuário `Customer` conforme a integração descrita neste documento.
 
 ## 📁 1. BACKEND — Criação das Novas Entidades
 
 ### 1.1 Entidades
-- **ClienteOrçamento:** nome, telefone, endereço, vinculação com Customer (futura)
+- **ClienteOrçamento:** vínculo com User `Customer` (`CustomerId`), status e datas; nome, telefone, email e endereço vêm do cadastro do usuário
 - **Orçamento:** cliente, itens, observações, data/hora/tipo de entrega, validade, valores de pagamento, status
 - **ItemOrçamento:** referência ao produto/receita/componente OU item extra, quantidade, valor específico do orçamento
 - **Pedido:** herdado do orçamento, status de produção, observações de produção
 
 ### 1.2 Migrações
-- Criar novas tabelas separadas, sem modificar tabelas já existentes
+- Não alterar tabelas dos módulos existentes; a tabela `clientes_orcamento` do próprio módulo pode ser ajustada para armazenar o vínculo Identity
+- Manter os registros antigos de clientes, orçamentos e pedidos; os orçamentos e pedidos de teste existentes são inativados antes de remover dados cadastrais duplicados
 - Implementar soft delete para todas as novas entidades
 
 ### 1.3 Endpoints
-- CRUD de Clientes para orçamentos
+- Listar usuários ativos com perfil `Customer` em `/api/clientes-orcamento`
+- Criar ou vincular cliente por telefone/email; não duplicar contas existentes
+- Atualizar os dados cadastrais do usuário Customer pelo ID Identity
 - CRUD de Orçamentos
 - Conversão de orçamento aprovado em pedido
 - Atualização de status de produção
@@ -88,3 +91,9 @@
 - [ ] Layout, cores e componentes idênticos ao resto do sistema
 - [ ] Responsividade funcionando em celulares, tablets e desktops
 - [ ] Documentação atualizada
+
+### Integração de clientes Customer
+- O cadastro de cliente no orçamento cria User + perfil `Customer` + vínculo, sem definir uma senha inicial
+- Se telefone ou email pertencer a uma conta `Customer`, reutilizar essa conta e retornar a mensagem de cliente existente
+- Se os dados corresponderem a contas diferentes ou a um usuário de outro perfil, não mesclar contas nem alterar permissões
+- Em `OrcamentoRequest`, enviar `customerId` (ID Identity); `clienteId` é o ID opcional do vínculo interno

@@ -1,14 +1,27 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace ConfeitarIA.Application.DTOs;
 
-public sealed record ClienteOrcamentoDto(int Id, string Nome, string Telefone, string? Endereco,
-    string? CustomerId, bool Ativo, DateTimeOffset DataCriacao);
+public sealed record ClienteOrcamentoDto(string Id, int? ClienteOrcamentoId, string Nome, string? Apelido, string? Email,
+    string? Telefone, string? Endereco, bool Ativo, DateTimeOffset DataCriacao);
+
+public sealed record ClienteOrcamentoResultadoDto(
+    ClienteOrcamentoDto Cliente,
+    bool JaCadastrado,
+    string Mensagem);
 
 public sealed record ClienteOrcamentoRequest
 {
+    [Required, StringLength(100, MinimumLength = 3)]
     public required string Nome { get; init; }
+    [StringLength(100)]
+    public string? Apelido { get; init; }
+    [EmailAddress]
+    public string? Email { get; init; }
+    [Required, StringLength(20)]
     public required string Telefone { get; init; }
+    [StringLength(2000)]
     public string? Endereco { get; init; }
-    public string? CustomerId { get; init; }
 }
 
 public sealed record ItemOrcamentoDto(int Id, string TipoReferencia, int? ProdutoId, int? ReceitaId, int? ComponenteId,
@@ -33,6 +46,7 @@ public sealed record OrcamentoDto(int Id, ClienteOrcamentoDto Cliente, string? O
 public sealed record OrcamentoRequest
 {
     public int? ClienteId { get; init; }
+    public string? CustomerId { get; init; }
     public ClienteOrcamentoRequest? Cliente { get; init; }
     public string? Observacoes { get; init; }
     public DateTime? DataEntrega { get; init; }

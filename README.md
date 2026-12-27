@@ -10,8 +10,10 @@ Sistema de gestão interna da Mi Cakes para insumos, compras, receitas, produtos
 - precificação, alertas de custo e relatórios;
 - autenticação por perfil e gestão de usuários;
 - vitrine pública por categorias;
-- fichas técnicas em PDF sem valores monetários.
+- fichas técnicas em PDF sem valores monetários;
 - orçamentos, pedidos e planejamento de produção;
+
+Clientes usados em orçamentos são usuários ativos com perfil `Customer`; o formulário vincula ou cria a conta sem alterar os cadastros de produtos, receitas ou componentes.
 
 > Custos, preços, margens e subtotais são informações internas. Nunca devem aparecer em telas públicas, APIs públicas ou fichas PDF.
 

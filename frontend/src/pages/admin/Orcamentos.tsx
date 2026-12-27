@@ -16,7 +16,13 @@ import { getApiErrorMessage } from '../../services/api';
 import { orcamentosService } from '../../services/orcamentosService';
 import type { PedidoDashboard } from '../../services/orcamentosService';
 import { fase4Service } from '../../services/fase4Service';
-import type { ClienteOrcamento, Orcamento, OrcamentoRequest, ItemOrcamentoRequest } from '../../types/orcamento.types';
+import type {
+  ClienteOrcamento,
+  ClienteOrcamentoRequest,
+  Orcamento,
+  OrcamentoRequest,
+  ItemOrcamentoRequest,
+} from '../../types/orcamento.types';
 import type { Produto } from '../../types/produto.types';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { formatCurrency, formatDate } from '../../utils/format';
@@ -28,20 +34,33 @@ const statusColor = (status: string): 'default' | 'info' | 'success' | 'warning'
 const STATUS_ORCAMENTO = ['Rascunho', 'Enviado', 'Aprovado', 'Recusado', 'Vencido'] as const;
 const TODOS_STATUS = '__todos__';
 type StatusOrcamento = typeof STATUS_ORCAMENTO[number];
+const ID_OPCAO_NOVO_CLIENTE = '__novo_cliente__';
 const TELEFONE_PADRAO = '(22) 9999-9999';
 const OPCAO_NOVO_CLIENTE: ClienteOrcamento = {
-  id: 0,
+  id: ID_OPCAO_NOVO_CLIENTE,
+  clienteOrcamentoId: null,
   nome: 'Cadastrar novo cliente',
-  telefone: '',
+  apelido: null,
+  email: null,
+  telefone: null,
   endereco: null,
-  customerId: null,
   ativo: true,
   dataCriacao: '',
 };
 
 const formatarTelefone = (value: string) => {
-  const digits = value.replace(/\D/g, '').slice(0, 11);
+  const digits = value.replace(/\D/g, '').slice(0, 13);
   if (!digits) return '';
+  if (digits.length > 11) {
+    if (digits.startsWith('55') && [12, 13].includes(digits.length)) {
+      const ddd = digits.slice(2, 4);
+      const subscriber = digits.slice(4);
+      return digits.length === 12
+        ? `+55 (${ddd}) ${subscriber.slice(0, 4)}-${subscriber.slice(4)}`
+        : `+55 (${ddd}) ${subscriber.slice(0, 5)}-${subscriber.slice(5)}`;
+    }
+    return `+${digits}`;
+  }
   if (digits.length <= 2) return `(${digits}`;
   const ddd = digits.slice(0, 2);
   const subscriber = digits.slice(2);
@@ -53,17 +72,32 @@ const formatarTelefone = (value: string) => {
 const telefoneExibido = (telefone?: string | null) =>
   telefone?.trim() ? formatarTelefone(telefone) : TELEFONE_PADRAO;
 
+const telefoneValido = (value: string) => {
+  const digits = value.replace(/\D/g, '');
+  return digits.length >= 10 && digits.length <= 13;
+};
+
+const nomeClienteAdministrativo = (nome: string, apelido?: string | null) =>
+  apelido?.trim() ? `${nome} (${apelido.trim()})` : nome;
+
 const clienteEstaCompleto = (
   cliente: ClienteOrcamento | null | undefined,
 ): cliente is ClienteOrcamento =>
   Boolean(
     cliente &&
-    Number.isInteger(cliente.id) &&
-    cliente.id > 0 &&
+    typeof cliente.id === 'string' &&
+    cliente.id.trim() &&
+    cliente.id !== ID_OPCAO_NOVO_CLIENTE &&
+    (cliente.clienteOrcamentoId === null ||
+      (Number.isInteger(cliente.clienteOrcamentoId) && cliente.clienteOrcamentoId > 0)) &&
     typeof cliente.nome === 'string' &&
     cliente.nome.trim() &&
-    typeof cliente.telefone === 'string' &&
-    (!cliente.telefone.trim() || [10, 11].includes(cliente.telefone.replace(/\D/g, '').length)),
+    (typeof cliente.apelido === 'string' || cliente.apelido === null) &&
+    (typeof cliente.email === 'string' || cliente.email === null) &&
+    (typeof cliente.telefone === 'string' || cliente.telefone === null) &&
+    (typeof cliente.endereco === 'string' || cliente.endereco === null || cliente.endereco === undefined) &&
+    typeof cliente.ativo === 'boolean' &&
+    typeof cliente.dataCriacao === 'string',
   );
 
 function OrcamentoStatusChip({ status }: { status: string }) {
@@ -140,7 +174,9 @@ export function OrcamentosListaPage() {
     return [...(orcamentos ?? [])]
       .filter((orcamento) => {
         if (filtrarStatus && !statusSelecionados.some((status) => status === orcamento.status)) return false;
-        if (termo && !orcamento.cliente.nome.toLocaleLowerCase('pt-BR').includes(termo)) return false;
+        const nomeCliente = `${orcamento.cliente.nome} ${orcamento.cliente.apelido ?? ''}`
+          .toLocaleLowerCase('pt-BR');
+        if (termo && !nomeCliente.includes(termo)) return false;
         const entrega = orcamento.dataEntrega?.slice(0, 10);
         if (dataEntregaDe && (!entrega || entrega < dataEntregaDe)) return false;
         if (dataEntregaAte && (!entrega || entrega > dataEntregaAte)) return false;
@@ -315,7 +351,9 @@ export function OrcamentosListaPage() {
                       <TableCell>#{orcamento.id}</TableCell>
                       <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDate(orcamento.dataCriacao)}</TableCell>
                       <TableCell><OrcamentoStatusChip status={orcamento.status} /></TableCell>
-                      <TableCell>{orcamento.cliente.nome}</TableCell>
+                      <TableCell>
+                        {nomeClienteAdministrativo(orcamento.cliente.nome, orcamento.cliente.apelido)}
+                      </TableCell>
                       <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>{formatCurrency(orcamento.total)}</TableCell>
                       <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatDate(orcamento.dataEntrega)}</TableCell>
                       <TableCell align="center">
@@ -369,11 +407,14 @@ export function OrcamentoFormPage() {
   const [orcamentoLoading, setOrcamentoLoading] = useState(Boolean(id));
   const [dialogClienteOpen, setDialogClienteOpen] = useState(false);
   const [confirmarEdicaoOpen, setConfirmarEdicaoOpen] = useState(false);
-  const [clienteEmEdicaoId, setClienteEmEdicaoId] = useState<number | null>(null);
+  const [clienteEmEdicaoId, setClienteEmEdicaoId] = useState<string | null>(null);
   const [nomeCliente, setNomeCliente] = useState('');
+  const [apelidoCliente, setApelidoCliente] = useState('');
+  const [emailCliente, setEmailCliente] = useState('');
   const [telefoneCliente, setTelefoneCliente] = useState('');
   const [enderecoCliente, setEnderecoCliente] = useState('');
   const [erroDialogCliente, setErroDialogCliente] = useState<string>();
+  const [mensagemCliente, setMensagemCliente] = useState<string>();
   const [salvandoCliente, setSalvandoCliente] = useState(false);
   const [observacoes, setObservacoes] = useState('');
   const [tipoEntrega, setTipoEntrega] = useState('Retirada');
@@ -463,30 +504,35 @@ export function OrcamentoFormPage() {
   const abrirCadastroCliente = () => {
     setClienteEmEdicaoId(null);
     setNomeCliente('');
+    setApelidoCliente('');
+    setEmailCliente('');
     setTelefoneCliente('');
     setEnderecoCliente('');
     setErroDialogCliente(undefined);
+    setMensagemCliente(undefined);
     setDialogClienteOpen(true);
   };
   const abrirEdicaoCliente = () => {
     if (!clienteSelecionado) return;
     setClienteEmEdicaoId(clienteSelecionado.id);
     setNomeCliente(clienteSelecionado.nome);
-    setTelefoneCliente(telefoneExibido(clienteSelecionado.telefone));
+    setApelidoCliente(clienteSelecionado.apelido ?? '');
+    setEmailCliente(clienteSelecionado.email ?? '');
+    setTelefoneCliente(clienteSelecionado.telefone ? formatarTelefone(clienteSelecionado.telefone) : '');
     setEnderecoCliente(clienteSelecionado.endereco ?? '');
     setErroDialogCliente(undefined);
+    setMensagemCliente(undefined);
     setDialogClienteOpen(true);
   };
   const salvarCliente = async () => {
     const nome = nomeCliente.trim();
     const telefone = formatarTelefone(telefoneCliente);
-    const quantidadeDigitos = telefone.replace(/\D/g, '').length;
     if (!nome || !telefoneCliente.trim()) {
       setErroDialogCliente('Preencha o nome e o telefone do cliente.');
       return;
     }
-    if (quantidadeDigitos < 10) {
-      setErroDialogCliente('Informe um telefone com DDD e 8 ou 9 dígitos.');
+    if (!telefoneValido(telefone)) {
+      setErroDialogCliente('Informe um telefone válido com DDD.');
       return;
     }
 
@@ -494,18 +540,30 @@ export function OrcamentoFormPage() {
     setErroDialogCliente(undefined);
     setError(undefined);
     try {
-      const payload = {
+      const payload: ClienteOrcamentoRequest = {
         nome,
+        apelido: apelidoCliente.trim() || null,
+        email: emailCliente.trim() || null,
         telefone,
         endereco: enderecoCliente.trim() || undefined,
-        customerId: clienteEmEdicaoId === null ? undefined : clienteSelecionado?.customerId ?? undefined,
       };
-      const cliente = clienteEmEdicaoId === null
-        ? await orcamentosService.criarCliente(payload)
-        : await orcamentosService.atualizarCliente(clienteEmEdicaoId, payload);
-      if (!clienteEstaCompleto(cliente) || !cliente.telefone.trim()) {
+      let cliente: ClienteOrcamento;
+      let mensagem: string;
+      if (clienteEmEdicaoId === null) {
+        const resultado = await orcamentosService.criarCliente(payload);
+        if (!clienteEstaCompleto(resultado?.cliente) || typeof resultado.mensagem !== 'string') {
+          throw new Error('A API retornou dados incompletos do cliente salvo.');
+        }
+        cliente = resultado.cliente;
+        mensagem = resultado.mensagem;
+      } else {
+        cliente = await orcamentosService.atualizarCliente(clienteEmEdicaoId, payload);
+        mensagem = 'Dados do cliente atualizados.';
+      }
+      if (!clienteEstaCompleto(cliente)) {
         throw new Error('A API retornou dados incompletos do cliente salvo.');
       }
+      setMensagemCliente(mensagem);
       setClientes((current) =>
         [...current.filter((item) => item.id !== cliente.id), cliente]
           .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
@@ -528,8 +586,8 @@ export function OrcamentoFormPage() {
         setErroDialogCliente('Preencha o nome e o telefone do cliente.');
         return;
       }
-      if (telefone.replace(/\D/g, '').length < 10) {
-        setErroDialogCliente('Informe um telefone com DDD e 8 ou 9 dígitos.');
+      if (!telefoneValido(telefone)) {
+        setErroDialogCliente('Informe um telefone válido com DDD.');
         return;
       }
       setConfirmarEdicaoOpen(true);
@@ -546,7 +604,12 @@ export function OrcamentoFormPage() {
       }
       if (status === 'Enviado' && !validade.trim()) throw new Error('Informe a validade antes de enviar o orçamento.');
       if (tipoEntrega === 'Entrega' && !enderecoEntrega.trim()) throw new Error('Informe o endereço de entrega.');
-      const payload: OrcamentoRequest = { clienteId:clienteSelecionado.id, observacoes, tipoEntrega, enderecoEntrega:enderecoEntrega || undefined,
+      const payload: OrcamentoRequest = {
+        clienteId:clienteSelecionado.clienteOrcamentoId ?? undefined,
+        customerId:clienteSelecionado.id,
+        observacoes,
+        tipoEntrega,
+        enderecoEntrega:enderecoEntrega || undefined,
         dataEntrega:dataEntrega || undefined, horaEntrega:horaEntrega || undefined, validadeDias:validade.trim()?Number(validade):undefined,
         valorVista:Number(valorVista), valorCartao:valorCartao===''?undefined:Number(valorCartao), itens };
       const result = await orcamentosService.salvar(payload, id ? Number(id) : undefined);
@@ -581,7 +644,7 @@ export function OrcamentoFormPage() {
               getOptionLabel={(option) =>
                 option.id === OPCAO_NOVO_CLIENTE.id
                   ? option.nome
-                  : `${option.nome} — ${telefoneExibido(option.telefone)}`
+                  : `${nomeClienteAdministrativo(option.nome, option.apelido)} — ${telefoneExibido(option.telefone)}`
               }
               isOptionEqualToValue={(option, value) => option.id === value.id}
               filterOptions={(options, state) => {
@@ -591,12 +654,14 @@ export function OrcamentoFormPage() {
                 return options.filter((option) =>
                   option.id === OPCAO_NOVO_CLIENTE.id ||
                   option.nome.toLocaleLowerCase('pt-BR').includes(query) ||
+                  (option.apelido ?? '').toLocaleLowerCase('pt-BR').includes(query) ||
                   (digits.length > 0 && (option.telefone ?? '').replace(/\D/g, '').includes(digits)),
                 );
               }}
               onChange={(_, option) => {
                 if (!option) {
                   setClienteSelecionado(null);
+                  setMensagemCliente(undefined);
                   return;
                 }
                 if (option.id === OPCAO_NOVO_CLIENTE.id) {
@@ -605,6 +670,7 @@ export function OrcamentoFormPage() {
                 }
                 setClienteSelecionado(option);
                 setError(undefined);
+                setMensagemCliente(undefined);
               }}
               renderOption={(props, option) => (
                 <Box component="li" {...props} key={option.id} sx={{ display:'flex', alignItems:'center', gap:1.25, py:1 }}>
@@ -617,7 +683,7 @@ export function OrcamentoFormPage() {
                     <>
                       <PersonOutlineRoundedIcon color="action" fontSize="small" />
                       <Box>
-                        <Typography>{option.nome}</Typography>
+                        <Typography>{nomeClienteAdministrativo(option.nome, option.apelido)}</Typography>
                         <Typography variant="caption" color="text.secondary">
                           {telefoneExibido(option.telefone)}
                         </Typography>
@@ -630,8 +696,8 @@ export function OrcamentoFormPage() {
                 <TextField
                   {...params}
                   fullWidth
-                  placeholder="Buscar por nome ou telefone"
-                  inputProps={{ ...params.inputProps, 'aria-label':'Buscar cliente por nome ou telefone' }}
+                  placeholder="Buscar por nome, apelido ou telefone"
+                  inputProps={{ ...params.inputProps, 'aria-label':'Buscar cliente por nome, apelido ou telefone' }}
                 />
               )}
               noOptionsText="Nenhum cliente encontrado"
@@ -642,19 +708,27 @@ export function OrcamentoFormPage() {
           {!clienteSelecionado && !dadosFormularioLoading && !dadosFormularioError && (
             <Alert severity="info">Selecione ou cadastre um cliente para liberar as demais etapas.</Alert>
           )}
+          {mensagemCliente && <Alert severity="success">{mensagemCliente}</Alert>}
           {clienteSelecionado && (
             <Card variant="outlined" sx={{ borderColor:'primary.light', bgcolor:'action.hover' }}>
               <CardContent sx={{ '&:last-child':{ pb:2 }, py:2 }}>
                 <Stack direction={{ xs:'column', sm:'row' }} spacing={1.5} alignItems={{ sm:'center' }}>
                   <PersonOutlineRoundedIcon color="primary" />
                   <Box sx={{ flex:1, minWidth:0 }}>
-                    <Typography fontWeight={700}>{clienteSelecionado.nome}</Typography>
+                    <Typography fontWeight={700}>
+                      {nomeClienteAdministrativo(clienteSelecionado.nome, clienteSelecionado.apelido)}
+                    </Typography>
                     <Stack spacing={0.25}>
+                      {clienteSelecionado.email && (
+                        <Typography variant="body2" color="text.secondary" sx={{ overflowWrap:'anywhere' }}>
+                          Email: {clienteSelecionado.email}
+                        </Typography>
+                      )}
                       <Typography variant="body2" color="text.secondary" sx={{ overflowWrap:'anywhere' }}>
                         Telefone: {telefoneExibido(clienteSelecionado.telefone)}
                       </Typography>
                       <Typography variant="body2" color="text.secondary" sx={{ overflowWrap:'anywhere' }}>
-                        Endereço: {clienteSelecionado.endereco || 'Não informado'}
+                        Endereço para Entrega: {clienteSelecionado.endereco || 'Não informado'}
                       </Typography>
                     </Stack>
                   </Box>
@@ -734,6 +808,28 @@ export function OrcamentoFormPage() {
               />
             </Box>
             <Box>
+              <FormLabel htmlFor="cliente-modal-email" sx={{ display:'block', mb:0.75 }}>Email (opcional)</FormLabel>
+              <TextField
+                id="cliente-modal-email"
+                type="email"
+                value={emailCliente}
+                onChange={(event) => setEmailCliente(event.target.value)}
+                fullWidth
+              />
+            </Box>
+            <Box>
+              <FormLabel htmlFor="cliente-modal-apelido" sx={{ display:'block', mb:0.75 }}>
+                Apelido interno (opcional)
+              </FormLabel>
+              <TextField
+                id="cliente-modal-apelido"
+                value={apelidoCliente}
+                onChange={(event) => setApelidoCliente(event.target.value)}
+                inputProps={{ maxLength: 100 }}
+                fullWidth
+              />
+            </Box>
+            <Box>
               <FormLabel htmlFor="cliente-modal-telefone" sx={{ display:'block', mb:0.75 }}>Telefone</FormLabel>
               <TextField
                 id="cliente-modal-telefone"
@@ -747,7 +843,7 @@ export function OrcamentoFormPage() {
               />
             </Box>
             <Box>
-              <FormLabel htmlFor="cliente-modal-endereco" sx={{ display:'block', mb:0.75 }}>Endereço</FormLabel>
+              <FormLabel htmlFor="cliente-modal-endereco" sx={{ display:'block', mb:0.75 }}>Endereço para Entrega</FormLabel>
               <TextField
                 id="cliente-modal-endereco"
                 value={enderecoCliente}
@@ -806,9 +902,9 @@ export function OrcamentoDetalhePage() {
   if(error)return <Alert severity="error">{error}</Alert>; if(!data)return <LoadingState />;
   return <>
     <Button component={Link} to="/orcamentos" startIcon={<ArrowBackRoundedIcon />} sx={{mb:2}}>Voltar</Button>
-    <PageHeader title={`Orçamento #${data.id}`} description={data.cliente.nome} action={<Stack direction="row" spacing={1}><Button variant="outlined" startIcon={<PrintRoundedIcon/>} onClick={imprimir}>PDF</Button><Button component={Link} to={`/orcamentos/${data.id}/editar`} variant="contained">Editar</Button></Stack>} />
+    <PageHeader title={`Orçamento #${data.id}`} description={nomeClienteAdministrativo(data.cliente.nome, data.cliente.apelido)} action={<Stack direction="row" spacing={1}><Button variant="outlined" startIcon={<PrintRoundedIcon/>} onClick={imprimir}>PDF</Button><Button component={Link} to={`/orcamentos/${data.id}/editar`} variant="contained">Editar</Button></Stack>} />
     <Stack spacing={2}>
-      <Paper sx={{p:3}}><Chip label={data.status} color={statusColor(data.status)} /><Typography sx={{mt:2}}><b>Cliente:</b> {data.cliente.nome} - {data.cliente.telefone}</Typography><Typography><b>Entrega:</b> {data.tipoEntrega}</Typography></Paper>
+      <Paper sx={{p:3}}><Chip label={data.status} color={statusColor(data.status)} /><Typography sx={{mt:2}}><b>Cliente:</b> {nomeClienteAdministrativo(data.cliente.nome, data.cliente.apelido)} - {data.cliente.telefone}</Typography><Typography><b>Entrega:</b> {data.tipoEntrega}</Typography></Paper>
       <Paper sx={{p:2,overflowX:'auto'}}><Table><TableHead><TableRow><TableCell>Item</TableCell><TableCell>Qtd.</TableCell><TableCell>Unitário</TableCell><TableCell>Total</TableCell></TableRow></TableHead><TableBody>{data.itens.map(i=><TableRow key={i.id}><TableCell>{i.descricao}</TableCell><TableCell>{i.quantidade}</TableCell><TableCell>{money(i.valorUnitario)}</TableCell><TableCell>{money(i.total)}</TableCell></TableRow>)}</TableBody></Table></Paper>
       <Grid container spacing={2}><Grid xs={12}><Card><CardContent><Typography>À vista</Typography><Typography variant="h5">{money(data.valorVista)}</Typography></CardContent></Card></Grid><Grid xs={12}><Card><CardContent><Typography>Cartão</Typography><Typography variant="h6">{data.valorCartao!=null?money(data.valorCartao):'Consultar taxas'}</Typography></CardContent></Card></Grid></Grid>
       <Stack direction={{xs:'column',sm:'row'}} spacing={1}>{['Enviado','Aprovado','Recusado','Vencido'].map(s=><Button key={s} variant={s==='Aprovado'?'contained':'outlined'} color={s==='Recusado'?'error':'primary'} onClick={()=>void mudar(s)}>{s}</Button>)}</Stack>

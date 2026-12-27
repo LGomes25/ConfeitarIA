@@ -1,6 +1,6 @@
 using System.Security.Claims;
 using ConfeitarIA.Application.DTOs;
-using ConfeitarIA.API.Controllers;
+using ConfeitarIA.Application.Services;
 using ConfeitarIA.Infrastructure.Persistence.Context;
 using ConfeitarIA.Infrastructure.Persistence.Entities;
 using Microsoft.AspNetCore.Authorization;
@@ -59,7 +59,7 @@ public sealed class MeuPerfilController : ControllerBase
         }
 
         var email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim();
-        var phone = AuthController.NormalizePhone(request.Telefone);
+        var phone = PhoneNormalizer.Normalize(request.Telefone);
         if (email is null && phone is null)
         {
             return BadRequest(new { mensagem = "Informe um email ou telefone para manter sua conta acessível." });

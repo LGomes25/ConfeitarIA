@@ -11,8 +11,8 @@
 - itens extras, ingredientes principais e características especiais;
 - precificação com margem, mão de obra, alerta de custo e análise Pareto;
 - relatórios de custos e preços;
-- geração de fichas técnicas em PDF.
-- cadastro de clientes para orçamentos;
+- geração de fichas técnicas em PDF;
+- seleção de usuários ativos com perfil `Customer` como clientes de orçamento, com vínculo por `CustomerId`, prevenção de duplicidade por telefone/email e apelido interno opcional para busca/identificação administrativa;
 - criação e edição de orçamentos com itens, pagamento, validade e entrega;
 - ciclo de status: rascunho, enviado, aprovado, recusado e vencido;
 - conversão automática de orçamento aprovado em pedido;

@@ -1,11 +1,27 @@
 export interface ClienteOrcamento {
-  id: number;
+  id: string;
+  clienteOrcamentoId: number | null;
   nome: string;
-  telefone: string;
+  apelido: string | null;
+  email: string | null;
+  telefone: string | null;
   endereco?: string | null;
-  customerId?: string | null;
   ativo: boolean;
   dataCriacao: string;
+}
+
+export interface ClienteOrcamentoRequest {
+  nome: string;
+  apelido?: string | null;
+  email?: string | null;
+  telefone: string;
+  endereco?: string;
+}
+
+export interface ClienteOrcamentoResultado {
+  cliente: ClienteOrcamento;
+  jaCadastrado: boolean;
+  mensagem: string;
 }
 
 export interface ItemOrcamento {
@@ -50,7 +66,8 @@ export interface Orcamento {
 
 export interface OrcamentoRequest {
   clienteId?: number;
-  cliente?: Omit<ClienteOrcamento, 'id' | 'ativo' | 'dataCriacao'>;
+  customerId?: string;
+  cliente?: ClienteOrcamentoRequest;
   observacoes?: string;
   dataEntrega?: string;
   horaEntrega?: string;

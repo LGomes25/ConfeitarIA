@@ -5,9 +5,9 @@ namespace ConfeitarIA.Application.Interfaces;
 public interface IOrcamentoService
 {
     Task<IReadOnlyList<ClienteOrcamentoDto>> ListarClientesAsync(CancellationToken ct);
-    Task<ClienteOrcamentoDto> CriarClienteAsync(ClienteOrcamentoRequest request, CancellationToken ct);
+    Task<ClienteOrcamentoResultadoDto> CriarClienteAsync(ClienteOrcamentoRequest request, CancellationToken ct);
     Task<ClienteOrcamentoDto?> ObterClienteAsync(int id, CancellationToken ct);
-    Task<ClienteOrcamentoDto> AtualizarClienteAsync(int id, ClienteOrcamentoRequest request, CancellationToken ct);
+    Task<ClienteOrcamentoDto> AtualizarClienteAsync(string customerId, ClienteOrcamentoRequest request, CancellationToken ct);
     Task InativarClienteAsync(int id, CancellationToken ct);
     Task<IReadOnlyList<OrcamentoDto>> ListarOrcamentosAsync(string? status, CancellationToken ct);
     Task<OrcamentoDto?> ObterOrcamentoAsync(int id, CancellationToken ct);

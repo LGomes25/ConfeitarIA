@@ -15,10 +15,16 @@ public sealed class OrcamentosController(IOrcamentoService service) : Controller
         service.ListarClientesAsync(ct);
 
     [HttpPost("clientes-orcamento")]
-    public async Task<ActionResult<ClienteOrcamentoDto>> CriarCliente(ClienteOrcamentoRequest request, CancellationToken ct)
+    public async Task<ActionResult<ClienteOrcamentoResultadoDto>> CriarCliente(
+        ClienteOrcamentoRequest request,
+        CancellationToken ct)
     {
         var cliente = await service.CriarClienteAsync(request, ct);
-        return CreatedAtAction(nameof(ObterCliente), new { id = cliente.Id }, cliente);
+        if (cliente.JaCadastrado) return Ok(cliente);
+        return CreatedAtAction(
+            nameof(ObterCliente),
+            new { id = cliente.Cliente.ClienteOrcamentoId },
+            cliente);
     }
 
     [HttpGet("clientes-orcamento/{id:int}")]
@@ -28,9 +34,12 @@ public sealed class OrcamentosController(IOrcamentoService service) : Controller
         return cliente is null ? NotFound() : Ok(cliente);
     }
 
-    [HttpPut("clientes-orcamento/{id:int}")]
-    public Task<ClienteOrcamentoDto> AtualizarCliente(int id, ClienteOrcamentoRequest request, CancellationToken ct) =>
-        service.AtualizarClienteAsync(id, request, ct);
+    [HttpPut("clientes-orcamento/{customerId}")]
+    public Task<ClienteOrcamentoDto> AtualizarCliente(
+        string customerId,
+        ClienteOrcamentoRequest request,
+        CancellationToken ct) =>
+        service.AtualizarClienteAsync(customerId, request, ct);
 
     [HttpDelete("clientes-orcamento/{id:int}")]
     public async Task<IActionResult> InativarCliente(int id, CancellationToken ct)

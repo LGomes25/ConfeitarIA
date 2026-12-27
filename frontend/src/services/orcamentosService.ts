@@ -1,5 +1,12 @@
 import { api } from './api';
-import type { ClienteOrcamento, Orcamento, OrcamentoRequest, Pedido } from '../types/orcamento.types';
+import type {
+  ClienteOrcamento,
+  ClienteOrcamentoRequest,
+  ClienteOrcamentoResultado,
+  Orcamento,
+  OrcamentoRequest,
+  Pedido,
+} from '../types/orcamento.types';
 
 export interface PedidoDashboard {
   id: number;
@@ -15,10 +22,10 @@ export interface PedidoDashboard {
 
 export const orcamentosService = {
   listarClientes: async () => (await api.get<ClienteOrcamento[]>('/clientes-orcamento')).data,
-  criarCliente: async (data: Omit<ClienteOrcamento, 'id' | 'ativo' | 'dataCriacao'>) =>
-    (await api.post<ClienteOrcamento>('/clientes-orcamento', data)).data,
-  atualizarCliente: async (id: number, data: Omit<ClienteOrcamento, 'id' | 'ativo' | 'dataCriacao'>) =>
-    (await api.put<ClienteOrcamento>(`/clientes-orcamento/${id}`, data)).data,
+  criarCliente: async (data: ClienteOrcamentoRequest) =>
+    (await api.post<ClienteOrcamentoResultado>('/clientes-orcamento', data)).data,
+  atualizarCliente: async (customerId: string, data: ClienteOrcamentoRequest) =>
+    (await api.put<ClienteOrcamento>(`/clientes-orcamento/${customerId}`, data)).data,
   listar: async (status?: string) =>
     (await api.get<Orcamento[]>('/orcamentos', { params: status ? { status } : undefined })).data,
   obter: async (id: number) => (await api.get<Orcamento>(`/orcamentos/${id}`)).data,
