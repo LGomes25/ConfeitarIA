@@ -547,25 +547,34 @@ public sealed class OrcamentoService : IOrcamentoService
             x.Status, x.Excluido, x.DataCriacao, itens, pedido);
     }
 
-    private static dynamic ToPedidoDashboard(Pedido x, IReadOnlyDictionary<string, string> customerNames)
+    private static PedidoDashboardItem ToPedidoDashboard(Pedido x, IReadOnlyDictionary<string, string> customerNames)
     {
         var o = x.Orcamento;
         var customerId = o?.Cliente?.CustomerId;
-        return new
-        {
-            id = x.Id,
-            orcamentoId = x.OrcamentoId,
-            statusProducao = x.StatusProducao,
-            observacoesProducao = x.ObservacoesProducao,
-            clienteNome = customerId is not null && customerNames.TryGetValue(customerId, out var name)
+        return new PedidoDashboardItem(
+            Id: x.Id,
+            OrcamentoId: x.OrcamentoId,
+            StatusProducao: x.StatusProducao,
+            ObservacoesProducao: x.ObservacoesProducao,
+            ClienteNome: customerId is not null && customerNames.TryGetValue(customerId, out var name)
                 ? name
                 : null,
-            dataEntrega = o?.DataEntrega,
-            horaEntrega = o?.HoraEntrega,
-            tipoEntrega = o?.TipoEntrega,
-            atrasado = o?.DataEntrega.HasValue == true
+            DataEntrega: o?.DataEntrega,
+            HoraEntrega: o?.HoraEntrega,
+            TipoEntrega: o?.TipoEntrega,
+            Atrasado: o?.DataEntrega.HasValue == true
                 && o.DataEntrega.Value.Date < DateTime.UtcNow.Date
-                && x.StatusProducao != "Entregue / Retirado"
-        };
+                && x.StatusProducao != "Entregue / Retirado");
     }
+
+    private sealed record PedidoDashboardItem(
+        int Id,
+        int OrcamentoId,
+        string StatusProducao,
+        string? ObservacoesProducao,
+        string? ClienteNome,
+        DateTime? DataEntrega,
+        TimeSpan? HoraEntrega,
+        string? TipoEntrega,
+        bool Atrasado);
 }
