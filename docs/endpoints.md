@@ -10,9 +10,13 @@ Os contratos completos e os schemas são disponíveis no Swagger da API. Esta p�
 | `POST` | `/api/auth/login` | autenticar |
 | `POST` | `/api/auth/refresh` | renovar sessão |
 | `POST` | `/api/auth/logout` | encerrar sessão |
+| `POST` | `/api/auth/codigo-definicao-senha` | solicitar código para conta sem senha |
+| `POST` | `/api/auth/definir-senha-sem-senha` | validar código e definir senha |
 | `POST` | `/api/auth/esqueci-senha` | solicitar recuperação |
 | `POST` | `/api/auth/redefinir-senha` | redefinir senha |
 | `POST` | `/api/auth/trocar-senha` | trocar senha autenticada |
+
+O cadastro público aceita email e telefone opcionais, mas exige ao menos um dos dois. Quando um contato já pertence a uma conta, `/api/auth/cadastro` retorna `contaExistente`, `tipoConta` (`SemSenha` ou `ComSenha`), `campoIdentificado`, `valorIdentificado` e uma mensagem orientando o próximo passo. Para contas sem senha, a tela de cadastro solicita um código por `/api/auth/codigo-definicao-senha` e o valida em `/api/auth/definir-senha-sem-senha`. Em desenvolvimento, a API retorna o código de demonstração `123456`, sem enviá-lo por contato; nos demais ambientes, armazena o hash do código por 15 minutos e tenta WhatsApp antes do fallback por e-mail. Contas com senha mantêm os links para login e o fluxo padrão de recuperação (`/api/auth/esqueci-senha` e `/api/auth/redefinir-senha`).
 
 ## Insumos e compras
 
@@ -75,6 +79,8 @@ Os contratos completos e os schemas são disponíveis no Swagger da API. Esta p�
 | `GET` | `/api/produtos/{id}/precificacao/historico` | consultar histórico |
 | `GET` | `/api/produtos/{id}/composicao-custo` | consultar composição de custo |
 
+O DTO interno de produto inclui `precoVendaFinal` para uso administrativo no orçamento. O DTO público (`/publico`) não inclui preço nem dados de precificação.
+
 ## Perfil, usuários e relatórios
 
 | Método | Rota | Finalidade |
@@ -89,3 +95,29 @@ Os contratos completos e os schemas são disponíveis no Swagger da API. Esta p�
 | `PATCH` | `/api/usuarios/{id}/desbloquear` | desbloquear usuário |
 | `GET` | `/api/relatorios/custos-e-precos` | consultar relatório |
 | `GET` | `/api/relatorios/custos-e-precos/exportar` | exportar relatório |
+
+## Orçamentos e pedidos
+
+Todos os endpoints desta seção exigem perfil `Admin` ou `Manager`.
+
+| Método | Rota | Finalidade |
+|---|---|---|
+| `GET` | `/api/clientes-orcamento` | listar usuários ativos com perfil `Customer` (ID Identity e ID opcional do vínculo de orçamento) |
+| `POST` | `/api/clientes-orcamento` | criar User `Customer` e vínculo ou reutilizar conta correspondente por telefone/email |
+| `GET` | `/api/clientes-orcamento/{id}` | detalhar cliente pelo ID numérico do vínculo |
+| `PUT` | `/api/clientes-orcamento/{customerId}` | atualizar dados do usuário `Customer` pelo ID Identity |
+| `DELETE` | `/api/clientes-orcamento/{id}` | inativar vínculo de cliente |
+| `GET` | `/api/orcamentos` | listar orçamentos |
+| `POST` | `/api/orcamentos` | criar rascunho ou orçamento |
+| `GET` | `/api/orcamentos/{id}` | detalhar orçamento |
+| `PUT` | `/api/orcamentos/{id}` | editar orçamento e itens |
+| `PATCH` | `/api/orcamentos/{id}/status` | alterar status |
+| `DELETE` | `/api/orcamentos/{id}` | inativar orçamento |
+| `GET` | `/api/pedidos` | listar pedidos |
+| `GET` | `/api/pedidos/{id}` | detalhar pedido |
+| `PATCH` | `/api/pedidos/{id}/status` | atualizar produção e observações |
+| `GET` | `/api/orcamentos/dashboard` | dados do planner semanal e pendências |
+
+O `POST /api/clientes-orcamento` recebe `nome`, `telefone`, `email`, `endereco` e `apelido` opcionais (campos opcionais vazios são enviados como `null`). Retorna `{ cliente, jaCadastrado, mensagem }`; em caso de correspondência, verifica telefone antes de email, não mescla dados e informa qual campo encontrou. O apelido é um dado interno: aparece apenas nos endpoints administrativos desta seção, não é incluído no perfil/autenticação do cliente e não deve ser usado em documentos impressos ou notificações. O campo `cliente.endereco` contém apenas o endereço do tipo `Entrega`. O `POST /api/orcamentos` recebe `customerId` e pode receber também `clienteId`, que deve corresponder ao vínculo daquele usuário. O `PUT /api/orcamentos/{id}` também aceita esses identificadores e atualiza o vínculo do orçamento após validar que ambos correspondem ao mesmo usuário. Para tipo `Entrega`, `enderecoEntrega` é opcional e registra o endereço disponível do cliente; `valorEntrega` é decimal não negativo, com padrão zero, e compõe o total final do orçamento, embora não integre o subtotal dos itens do Pedido. Para `Retirada`, o valor de entrega é persistido como zero. A ausência de endereço não impede salvar o orçamento. Os campos `tipoDesconto` (`Valor` ou `Percentual`) e `valorDesconto` registram o desconto aplicado ao subtotal (itens mais entrega), e `valorVista` recebe o valor líquido após o desconto. `tipoPagamentoCartao` aceita `SemCartao`, `Debito`, `CreditoAVista` ou `CreditoParcelado`; `valorCartao` é opcional e `numeroParcelas` é usado apenas no parcelamento.
+
+Cada item de orçamento conserva descrição, quantidade e valor unitário como snapshot; a quantidade aceita pela API deve ser um inteiro maior ou igual a 1. `tipoReferencia` pode ser `Produto`, `Insumo` ou `Extra`; `insumoId` é opcional e identifica a seleção de insumo para permitir a edição administrativa, sem substituir o snapshot de descrição e valor. O preço final de produto é copiado ao adicionar o produto e não acompanha alterações posteriores no cadastro. O formulário administrativo não permite data ou hora de entrega no passado; fora do horário comercial (09:00–21:00, todos os dias) apresenta apenas um aviso.

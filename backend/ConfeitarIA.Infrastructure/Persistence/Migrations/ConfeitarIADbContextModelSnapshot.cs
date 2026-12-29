@@ -22,6 +22,39 @@ namespace ConfeitarIA.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("ConfeitarIA.Domain.Entities.ClienteOrcamento", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Ativo")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("CustomerId")
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.Property<DateTimeOffset>("DataCriacao")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("DataUltimaAlteracao")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("Excluido")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerId")
+                        .IsUnique()
+                        .HasFilter("\"CustomerId\" IS NOT NULL AND \"Excluido\" = false");
+
+                    b.ToTable("clientes_orcamento", (string)null);
+                });
+
             modelBuilder.Entity("ConfeitarIA.Domain.Entities.Componente", b =>
                 {
                     b.Property<int>("Id")
@@ -209,6 +242,57 @@ namespace ConfeitarIA.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ConfeitarIA.Domain.Entities.ItemOrcamento", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("ComponenteId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Descricao")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<bool>("Excluido")
+                        .HasColumnType("boolean");
+
+                    b.Property<int?>("InsumoId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("OrcamentoId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ProdutoId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Quantidade")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<int?>("ReceitaId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TipoReferencia")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<decimal>("ValorUnitario")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrcamentoId");
+
+                    b.ToTable("itens_orcamento", (string)null);
+                });
+
             modelBuilder.Entity("ConfeitarIA.Domain.Entities.ItemReceita", b =>
                 {
                     b.Property<int>("Id")
@@ -268,6 +352,127 @@ namespace ConfeitarIA.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_itens_receita_destino", "((insumo_id IS NOT NULL AND ((receita_completa_id IS NULL) <> (componente_id IS NULL))) OR (insumo_id IS NULL AND receita_completa_id IS NOT NULL AND componente_id IS NOT NULL))");
                         });
+                });
+
+            modelBuilder.Entity("ConfeitarIA.Domain.Entities.Orcamento", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ClienteId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("DataCriacao")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DataEntrega")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("DataUltimaAlteracao")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EnderecoEntrega")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("Excluido")
+                        .HasColumnType("boolean");
+
+                    b.Property<TimeSpan?>("HoraEntrega")
+                        .HasColumnType("interval");
+
+                    b.Property<int?>("NumeroParcelas")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Observacoes")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("TipoDesconto")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasDefaultValue("Valor")
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("TipoEntrega")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("TipoPagamentoCartao")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasDefaultValue("SemCartao")
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<int?>("ValidadeDias")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("ValorCartao")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("ValorDesconto")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("ValorEntrega")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<decimal>("ValorVista")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClienteId");
+
+                    b.ToTable("orcamentos", (string)null);
+                });
+
+            modelBuilder.Entity("ConfeitarIA.Domain.Entities.Pedido", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("DataCriacao")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("DataUltimaAlteracao")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("Excluido")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("ObservacoesProducao")
+                        .HasColumnType("text");
+
+                    b.Property<int>("OrcamentoId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("StatusProducao")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrcamentoId")
+                        .IsUnique();
+
+                    b.ToTable("pedidos", (string)null);
                 });
 
             modelBuilder.Entity("ConfeitarIA.Domain.Entities.Precificacao", b =>
@@ -611,6 +816,10 @@ namespace ConfeitarIA.Infrastructure.Persistence.Migrations
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Apelido")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<bool>("Ativo")
                         .HasColumnType("boolean");
 
@@ -692,6 +901,28 @@ namespace ConfeitarIA.Infrastructure.Persistence.Migrations
                         .HasFilter("\"PhoneNumber\" IS NOT NULL");
 
                     b.ToTable("AspNetUsers", (string)null);
+                });
+
+            modelBuilder.Entity("ConfeitarIA.Infrastructure.Persistence.Entities.CodigoVerificacaoSenha", b =>
+                {
+                    b.Property<string>("UsuarioId")
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.Property<string>("CodigoHash")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTimeOffset>("ExpiraEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Tentativas")
+                        .HasColumnType("integer");
+
+                    b.HasKey("UsuarioId");
+
+                    b.ToTable("CodigosVerificacaoSenha", (string)null);
                 });
 
             modelBuilder.Entity("ConfeitarIA.Infrastructure.Persistence.Entities.Endereco", b =>
@@ -909,6 +1140,14 @@ namespace ConfeitarIA.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("ConfeitarIA.Domain.Entities.ClienteOrcamento", b =>
+                {
+                    b.HasOne("ConfeitarIA.Infrastructure.Persistence.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("ConfeitarIA.Domain.Entities.HistoricoPrecificacaoProduto", b =>
                 {
                     b.HasOne("ConfeitarIA.Domain.Entities.Produto", "Produto")
@@ -938,6 +1177,17 @@ namespace ConfeitarIA.Infrastructure.Persistence.Migrations
                     b.Navigation("Produto");
                 });
 
+            modelBuilder.Entity("ConfeitarIA.Domain.Entities.ItemOrcamento", b =>
+                {
+                    b.HasOne("ConfeitarIA.Domain.Entities.Orcamento", "Orcamento")
+                        .WithMany("Itens")
+                        .HasForeignKey("OrcamentoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Orcamento");
+                });
+
             modelBuilder.Entity("ConfeitarIA.Domain.Entities.ItemReceita", b =>
                 {
                     b.HasOne("ConfeitarIA.Domain.Entities.Componente", "Componente")
@@ -960,6 +1210,28 @@ namespace ConfeitarIA.Infrastructure.Persistence.Migrations
                     b.Navigation("Insumo");
 
                     b.Navigation("ReceitaCompleta");
+                });
+
+            modelBuilder.Entity("ConfeitarIA.Domain.Entities.Orcamento", b =>
+                {
+                    b.HasOne("ConfeitarIA.Domain.Entities.ClienteOrcamento", "Cliente")
+                        .WithMany("Orcamentos")
+                        .HasForeignKey("ClienteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Cliente");
+                });
+
+            modelBuilder.Entity("ConfeitarIA.Domain.Entities.Pedido", b =>
+                {
+                    b.HasOne("ConfeitarIA.Domain.Entities.Orcamento", "Orcamento")
+                        .WithOne("Pedido")
+                        .HasForeignKey("ConfeitarIA.Domain.Entities.Pedido", "OrcamentoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Orcamento");
                 });
 
             modelBuilder.Entity("ConfeitarIA.Domain.Entities.Precificacao", b =>
@@ -1017,6 +1289,15 @@ namespace ConfeitarIA.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Insumo");
+                });
+
+            modelBuilder.Entity("ConfeitarIA.Infrastructure.Persistence.Entities.CodigoVerificacaoSenha", b =>
+                {
+                    b.HasOne("ConfeitarIA.Infrastructure.Persistence.Entities.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ConfeitarIA.Infrastructure.Persistence.Entities.Endereco", b =>
@@ -1092,6 +1373,11 @@ namespace ConfeitarIA.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ConfeitarIA.Domain.Entities.ClienteOrcamento", b =>
+                {
+                    b.Navigation("Orcamentos");
+                });
+
             modelBuilder.Entity("ConfeitarIA.Domain.Entities.Componente", b =>
                 {
                     b.Navigation("Itens");
@@ -1102,6 +1388,13 @@ namespace ConfeitarIA.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("ConfeitarIA.Domain.Entities.Insumo", b =>
                 {
                     b.Navigation("RegistrosCompra");
+                });
+
+            modelBuilder.Entity("ConfeitarIA.Domain.Entities.Orcamento", b =>
+                {
+                    b.Navigation("Itens");
+
+                    b.Navigation("Pedido");
                 });
 
             modelBuilder.Entity("ConfeitarIA.Domain.Entities.Produto", b =>

@@ -5,6 +5,7 @@ namespace ConfeitarIA.Infrastructure.Persistence.Entities;
 public class ApplicationUser : IdentityUser
 {
     public string NomeApelido { get; set; } = string.Empty;
+    public string? Apelido { get; set; }
     public bool NotificarPorWhatsApp { get; set; } = true;
     public bool NotificarPorEmail { get; set; } = true;
     public bool Ativo { get; set; } = true;

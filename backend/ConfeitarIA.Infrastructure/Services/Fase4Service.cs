@@ -899,7 +899,8 @@ public sealed class Fase4Service : IComponentesService, IReceitasCompletasServic
                     c.ReceitaCompletaId, c.ReceitaCompleta?.Nome, c.Ordem)).ToList(),
             x.ItensExtras.OrderBy(e => e.Id).Select(e => new ItemExtraProdutoDto(e.Id, e.InsumoId,
                 e.DescricaoItem, e.Quantidade, e.ValorUnitario, e.CustoItem, e.Insumo?.Nome)).ToList(),
-            x.TipoProduto, x.EspecificacoesAdicionais, x.Precificacao?.AlertaVariacaoPreco ?? false);
+            x.TipoProduto, x.EspecificacoesAdicionais, x.Precificacao?.AlertaVariacaoPreco ?? false,
+            x.Precificacao?.PrecoVendaFinal);
 
     private static DateTimeOffset ToOffset(DateTime value) =>
         new(DateTime.SpecifyKind(value, DateTimeKind.Utc));

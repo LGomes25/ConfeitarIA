@@ -1,12 +1,15 @@
 import { useState, type FormEvent } from 'react';
 import { Alert, Button, Container, Paper, TextField, Typography } from '@mui/material';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
 import { getApiErrorMessage } from '../services/api';
 import { redefinirSenha, solicitarRecuperacao } from '../services/auth.service';
 
 export function RecuperarSenha() {
-  const [identificador, setIdentificador] = useState('');
+  const location = useLocation();
+  const identificadorInicial =
+    (location.state as { identificador?: string } | null)?.identificador ?? '';
+  const [identificador, setIdentificador] = useState(identificadorInicial);
   const [token, setToken] = useState('');
   const [novaSenha, setNovaSenha] = useState('');
   const [instrucoesEnviadas, setInstrucoesEnviadas] = useState(false);

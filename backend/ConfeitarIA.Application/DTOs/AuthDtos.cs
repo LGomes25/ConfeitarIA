@@ -4,10 +4,16 @@ namespace ConfeitarIA.Application.DTOs;
 
 public sealed class CadastroRequest
 {
+    private string? _email;
+
     [Required, StringLength(100, MinimumLength = 3)]
     public string NomeApelido { get; init; } = string.Empty;
     [EmailAddress, StringLength(150)]
-    public string? Email { get; init; }
+    public string? Email
+    {
+        get => _email;
+        init => _email = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
     [StringLength(20)]
     public string? Telefone { get; init; }
     [Required, MinLength(6)]
@@ -15,6 +21,13 @@ public sealed class CadastroRequest
     public bool NotificarPorWhatsApp { get; init; } = true;
     public bool NotificarPorEmail { get; init; } = true;
 }
+
+public sealed record CadastroResultadoDto(
+    bool ContaExistente,
+    string? TipoConta,
+    string? CampoIdentificado,
+    string? ValorIdentificado,
+    string Mensagem);
 
 public sealed class LoginRequest
 {
@@ -57,6 +70,22 @@ public sealed class RecuperarSenhaRequest
 {
     [Required]
     public string Identificador { get; init; } = string.Empty;
+}
+
+public sealed class SolicitarCodigoDefinicaoSenhaRequest
+{
+    [Required]
+    public string Identificador { get; init; } = string.Empty;
+}
+
+public sealed class DefinirSenhaSemSenhaRequest
+{
+    [Required]
+    public string Identificador { get; init; } = string.Empty;
+    [Required, RegularExpression(@"^\d{6}$")]
+    public string Codigo { get; init; } = string.Empty;
+    [Required, MinLength(6)]
+    public string NovaSenha { get; init; } = string.Empty;
 }
 
 public sealed class RedefinirSenhaRequest
